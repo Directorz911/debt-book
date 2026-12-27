@@ -77,9 +77,11 @@ main{padding:8px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
   <div class="banner ok" id="auth-ok" style="margin:0" hidden></div>
   <label class="f" id="auth-uname-wrap" hidden>ชื่อผู้ใช้ (a-z ตัวเลข . _ - อย่างน้อย 3 ตัว)<input class="field" id="auth-uname" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
   <label class="f" id="auth-email-wrap"><span id="auth-email-label">อีเมล หรือชื่อผู้ใช้</span><input class="field" id="auth-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-  <label class="f" id="auth-pass-wrap">รหัสผ่าน (อย่างน้อย 6 ตัว)<input class="field" id="auth-pass" type="password" autocomplete="current-password" required></label>
+  <label class="f" id="auth-pass-wrap"><span id="auth-pass-label">รหัสผ่าน (อย่างน้อย 6 ตัว)</span><input class="field" id="auth-pass" type="password" autocomplete="current-password" required></label>
+  <button class="back" type="button" id="auth-forgot" style="justify-self:start;margin:-6px 0 0">ลืมรหัสผ่าน?</button>
   <div class="err" id="auth-err" role="alert"></div>
   <button class="btn primary" type="submit" id="auth-submit">เข้าสู่ระบบ</button>
+  <button class="btn ghost" type="button" id="auth-cancel" hidden>ยกเลิก กลับไปที่แอพ</button>
 </form></div>
 <div class="app" id="app" hidden>
   <header class="top">
@@ -147,7 +149,6 @@ main{padding:8px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--in);margin-right:5px}
 .legend i.out{background:var(--out)}
 </style>
-    <div class="banner" id="demo-banner" hidden><span><b>ข้อมูลตัวอย่าง</b> ยังไม่มีสัญญาของคุณ ตัวเลขด้านล่างเป็นตัวอย่างและจะหายไปเมื่อเพิ่มสัญญาแรก</span><button class="btn sm" data-act="new-loan" type="button">เพิ่มสัญญาแรก</button></div>
     <div class="banner" id="slow-banner" hidden><span>ยังเชื่อมต่อที่เก็บข้อมูลไม่ได้ ข้อมูลที่เห็นอาจไม่ใช่ล่าสุด</span></div>
 
     <section id="v-overview" class="stack">
@@ -155,12 +156,13 @@ main{padding:8px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
         <div class="lbl">ยอดสุทธิ (ลูกหนี้ค้างคุณ หัก คุณค้างเจ้าหนี้)</div>
         <div class="big num" id="ov-net">฿0.00</div>
         <div class="sub" id="ov-net-sub">&nbsp;</div>
-        <div class="hero-actions"><button class="btn" data-act="pay" type="button">บันทึกการชำระ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button></div>
+        <div class="hero-actions"><button class="btn" data-act="pay" type="button">บันทึกการชำระ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button><button class="btn" data-act="invite-open" type="button">สร้างรหัสเชิญ</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button></div>
       </div>
       <div class="duo">
         <div class="card"><div class="side"><div class="lbl">ลูกหนี้ · เงินต้นที่ยังไม่ได้คืน</div><div class="amt num" id="ov-in">฿0.00</div><div class="kv"><span>จำนวนสัญญา</span><b id="ov-in-n">0</b></div><div class="kv"><span>ดอกเบี้ยที่ได้รับแล้ว</span><b class="num" id="ov-in-i">฿0.00</b></div><div class="kv"><span>ดอกเบี้ยที่ยังจะได้รับ</span><b class="num" id="ov-in-ir">฿0.00</b></div></div></div>
         <div class="card"><div class="side out"><div class="lbl">เจ้าหนี้ · เงินต้นที่คุณยังต้องคืน</div><div class="amt num" id="ov-out">฿0.00</div><div class="kv"><span>จำนวนสัญญา</span><b id="ov-out-n">0</b></div><div class="kv"><span>ดอกเบี้ยที่จ่ายไปแล้ว</span><b class="num" id="ov-out-i">฿0.00</b></div><div class="kv"><span>ดอกเบี้ยที่ยังต้องจ่าย</span><b class="num" id="ov-out-ir">฿0.00</b></div></div></div>
       </div>
+      <div class="card" id="ov-empty" hidden><h2>เริ่มใช้งาน</h2><p class="note" style="margin:0">ยังไม่มีสัญญาในบัญชีนี้ ถ้าคุณเป็นคนจดสัญญาเอง กด "เพิ่มสัญญา" แล้วค่อยสร้างรหัสเชิญส่งให้อีกฝ่าย ถ้าอีกฝ่ายส่งรหัสเชิญมาให้แล้ว กด "ใส่รหัสเชิญ"</p><div class="actions"><button class="btn primary" data-act="new-loan" type="button">เพิ่มสัญญา</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button></div></div>
       <div class="alerts" id="ov-alerts"></div>
       <div class="card"><h2>งวดที่ต้องติดตาม</h2><div class="rows" id="ov-upcoming"></div></div>
       <div class="card"><h2>เงินเข้า–ออก 6 เดือนล่าสุด<span class="legend"><span><i></i>รับชำระ</span><span><i class="out"></i>จ่ายชำระ</span></span></h2><div class="chart" id="ov-chart"></div><div class="mlabels" id="ov-chart-labels"></div></div>
@@ -211,6 +213,7 @@ tr:last-child td{border-bottom:0}
         <div class="toolbar">
           <div class="seg" role="group" aria-label="กรองประเภท"><button type="button" data-act="lf" data-v="all" aria-pressed="true">ทั้งหมด</button><button type="button" data-act="lf" data-v="lend" aria-pressed="false">ลูกหนี้</button><button type="button" data-act="lf" data-v="borrow" aria-pressed="false">เจ้าหนี้</button></div>
           <input class="field" id="loan-search" type="search" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อคู่สัญญา">
+          <button class="btn sm primary" data-act="invite-open" type="button">สร้างรหัสเชิญ</button>
           <button class="btn sm" data-act="join-open" type="button">ใส่รหัสเชิญ</button>
         </div>
         <div class="loans" id="loan-list"></div>
@@ -234,7 +237,7 @@ tr:last-child td{border-bottom:0}
       <div class="card"><h2>บัญชี</h2><p class="note" id="more-user" style="margin:0 0 12px"></p>
         <label class="f" style="max-width:340px">ชื่อผู้ใช้สำหรับเข้าสู่ระบบ (username)<input class="field" id="uname" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="เช่น somchai_99"></label>
         <div class="err" id="uname-err" role="alert"></div>
-        <div class="actions" style="margin-top:6px"><button class="btn" data-act="save-uname" type="button">บันทึกชื่อผู้ใช้</button><button class="btn" data-act="logout" type="button">ออกจากระบบ</button></div></div>
+        <div class="actions" style="margin-top:6px"><button class="btn" data-act="save-uname" type="button">บันทึกชื่อผู้ใช้</button><button class="btn" data-act="change-pass" type="button">เปลี่ยนรหัสผ่าน</button><button class="btn" data-act="logout" type="button">ออกจากระบบ</button></div></div>
       <div class="card"><h2>ข้อมูลเก็บไว้ที่ไหน</h2><p class="note" id="more-storage" style="margin:0"></p></div>
       <div class="card"><h2>วิธีคิดดอกเบี้ยในแอพนี้</h2>
         <p class="note" style="margin:0"><b>ลดต้นลดดอก</b> คิดดอกเบี้ยรายเดือนจากเงินต้นที่เหลือ ค่างวดเท่ากันทุกงวด · <b>ดอกเบี้ยคงที่</b> คิดจากเงินต้นเต็มจำนวนตลอดสัญญา แล้วหารเท่ากันทุกงวด · <b>ไม่มีดอกเบี้ย</b> แบ่งเงินต้นเท่ากันทุกงวด<br>ทุกครั้งที่บันทึกการชำระ ระบบตัดดอกเบี้ยของงวดนั้นก่อน ส่วนที่เหลือจึงตัดเงินต้น และคุณแก้ตัวเลขเองได้</p>
@@ -316,6 +319,14 @@ textarea.field{min-height:64px;resize:vertical}
 <dialog id="dlg-file" aria-labelledby="file-title"><div class="dlg viewer">
   <h2 id="file-title" style="overflow-wrap:anywhere">ไฟล์แนบ</h2><div id="file-body"></div>
   <div class="dlg-foot"><a class="btn" id="file-open" target="_blank" rel="noopener">เปิดในแท็บใหม่</a><button class="btn primary" type="button" data-act="close-dlg">ปิด</button></div>
+</div></dialog>
+
+<dialog id="dlg-invite" aria-labelledby="invite-title"><div class="dlg">
+  <h2 id="invite-title">สร้างรหัสเชิญ</h2>
+  <p class="note" style="margin:0">เลือกสัญญาที่จะให้อีกฝ่ายเห็น แล้วส่งรหัสให้เขา เขาใช้บัญชีของตัวเองกด "ใส่รหัสเชิญ" รหัสใช้ได้ครั้งเดียว</p>
+  <label class="f">สัญญา<select class="field" id="invite-loan"></select></label>
+  <div id="invite-body"></div>
+  <div class="dlg-foot"><button class="btn primary" type="button" data-act="close-dlg">เสร็จ</button></div>
 </div></dialog>
 
 <dialog id="dlg-join" aria-labelledby="join-title"><div class="dlg">
@@ -405,21 +416,11 @@ function rowPill(r) {
 const data = {loans: [], payments: []};
 const store = {mode: 'loading', ready: false, confirmed: false, slow: false, db: null, assets: null, downloads: null};
 const state = {view: 'overview', loanId: null, lf: 'all', hf: 'all'};
-const DEMO = buildDemo();
-const isDemo = () => store.ready && store.confirmed && data.loans.length === 0;
-const loans = () => isDemo() ? DEMO.loans : data.loans;
-const payments = () => isDemo() ? DEMO.payments : data.payments;
+const isDemo = () => false;
+const loans = () => data.loans;
+const payments = () => data.payments;
 const paymentsOf = id => payments().filter(p => p.loanId === id).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 const loanById = id => loans().find(l => l.id === id);
-
-function buildDemo() {
-  const t = todayISO(), L = [], P = [];
-  const mk = (loan, paidCount) => { L.push(loan); schedule(loan).slice(0, paidCount).forEach(r => P.push({id: 'dp' + P.length, loanId: loan.id, no: r.no, dueDate: r.due, date: r.due, amount: r.amount, interest: r.interest, principal: r.principal, method: 'โอนผ่านธนาคาร', note: '', slip: null, createdAt: 0, status: 'confirmed'})); };
-  mk({id: 'd1', kind: 'lend', name: 'สมชาย (ตัวอย่าง)', phone: '', principal: 60000, rate: 12, mode: 'reducing', term: 12, startDate: addMonths(t, -5), firstDue: addMonths(addDays(t, 5), -4), note: 'ยืมไปซ่อมรถ', files: [], closed: false}, 4);
-  mk({id: 'd2', kind: 'lend', name: 'ร้านป้าแดง (ตัวอย่าง)', phone: '', principal: 20000, rate: 0, mode: 'none', term: 4, startDate: addMonths(t, -2), firstDue: addMonths(addDays(t, -6), -1), note: '', files: [], closed: false}, 1);
-  mk({id: 'd3', kind: 'borrow', name: 'พี่นก (ตัวอย่าง)', phone: '', principal: 150000, rate: 6, mode: 'flat', term: 24, startDate: addMonths(t, -9), firstDue: addMonths(addDays(t, 12), -8), note: 'ยืมมาลงทุนร้าน', files: [], closed: false}, 8);
-  return {loans: L, payments: P};
-}
 function guardDemo() { if (isDemo()) { toast('นี่คือข้อมูลตัวอย่าง เพิ่มสัญญาของคุณเองก่อนนะครับ'); return true; } return false; }
 
 const CFG = window.DEBTBOOK_CONFIG || {};
@@ -450,7 +451,7 @@ async function patchLoan(id, cols) {
   const {error} = await sb.from('debtbook_loans').update(cols).eq('id', id); if (error) throw error;
   const l = data.loans.find(x => x.id === id);
   if (l) { if ('invite_code' in cols) l.inviteCode = cols.invite_code; if ('counterparty_id' in cols) l.counterpartyId = cols.counterparty_id; }
-  render();
+  render(); if ($('dlg-invite').open) renderInvite();
 }
 async function del(name, id) {
   const {error} = await sb.from('debtbook_' + name).delete().eq('id', id); if (error) throw error;
@@ -472,19 +473,24 @@ let authMode = 'login';
 const joinFromLink = (new URLSearchParams(location.search).get('join') || '').toUpperCase();
 if (joinFromLink) { try { localStorage.setItem('debtbook.join', joinFromLink); } catch (e) {} history.replaceState(null, '', location.pathname + location.hash); }
 const pendingJoin = () => { try { return localStorage.getItem('debtbook.join') || ''; } catch (e) { return ''; } };
+let recovering = /type=recovery/.test(location.hash);
+const AUTH_BTN = {login: 'เข้าสู่ระบบ', signup: 'สมัครสมาชิก', forgot: 'ส่งลิงก์ตั้งรหัสผ่านใหม่', reset: 'บันทึกรหัสผ่านใหม่'};
 function setAuthMode(m) {
-  authMode = m; const su = m === 'signup';
+  authMode = m; const su = m === 'signup', fg = m === 'forgot', rs = m === 'reset';
   document.querySelectorAll('[data-auth]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.auth === m)));
-  $('auth-uname-wrap').hidden = !su; $('auth-email-label').textContent = su ? 'อีเมล' : 'อีเมล หรือชื่อผู้ใช้';
-  $('auth-email').autocomplete = su ? 'email' : 'username'; $('auth-pass').autocomplete = su ? 'new-password' : 'current-password';
-  $('auth-submit').textContent = su ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'; $('auth-err').textContent = '';
-  $('auth-msg').textContent = pendingJoin() ? 'คุณได้รับคำเชิญให้เชื่อมสัญญา ' + (su ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ') + 'ก่อน แล้วระบบจะพาไปยืนยันรหัสเชิญ' : su ? 'เจ้าหนี้และลูกหนี้ต่างคนต่างสมัครบัญชีของตัวเอง แล้วเชื่อมสัญญากันด้วยรหัสเชิญ' : 'เข้าสู่ระบบเพื่อดูสัญญาของคุณ';
+  $('auth-seg').hidden = rs; $('auth-uname-wrap').hidden = !su; $('auth-email-wrap').hidden = rs; $('auth-pass-wrap').hidden = fg; $('auth-forgot').hidden = m !== 'login';
+  $('auth-email-label').textContent = su ? 'อีเมล' : 'อีเมล หรือชื่อผู้ใช้'; $('auth-pass-label').textContent = rs ? 'รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)' : 'รหัสผ่าน (อย่างน้อย 6 ตัว)';
+  $('auth-email').autocomplete = su ? 'email' : 'username'; $('auth-pass').autocomplete = su || rs ? 'new-password' : 'current-password';
+  $('auth-submit').textContent = AUTH_BTN[m]; $('auth-err').textContent = '';
+  $('auth-msg').textContent = rs ? 'ตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ' : fg ? 'กรอกอีเมลหรือชื่อผู้ใช้ของบัญชี เราจะส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลของบัญชีนั้น' : pendingJoin() ? 'คุณได้รับคำเชิญให้เชื่อมสัญญา ' + (su ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ') + 'ก่อน แล้วระบบจะพาไปยืนยันรหัสเชิญ' : su ? 'เจ้าหนี้และลูกหนี้ต่างคนต่างสมัครบัญชีของตัวเอง แล้วเชื่อมสัญญากันด้วยรหัสเชิญ' : 'เข้าสู่ระบบเพื่อดูสัญญาของคุณ';
 }
+$('auth-forgot').addEventListener('click', () => { $('auth-ok').hidden = true; setAuthMode('forgot'); });
+$('auth-cancel').addEventListener('click', () => { recovering = false; authMode = 'login'; $('auth-cancel').hidden = true; hideAuth(); });
 document.querySelectorAll('[data-auth]').forEach(b => b.addEventListener('click', () => { $('auth-ok').hidden = true; setAuthMode(b.dataset.auth); }));
 function showAuth(kind) {
   $('app').hidden = true; $('auth').hidden = false; const cfg = kind === 'config';
   $('auth-seg').hidden = $('auth-email-wrap').hidden = $('auth-pass-wrap').hidden = $('auth-submit').hidden = cfg;
-  if (cfg) { $('auth-uname-wrap').hidden = true; $('auth-msg').textContent = 'ยังไม่ได้ตั้งค่าฐานข้อมูล ใส่ Project URL และ anon key ของ Supabase ในไฟล์ config.js ก่อน (ดูขั้นตอนใน README)'; }
+  if (cfg) { $('auth-uname-wrap').hidden = $('auth-forgot').hidden = true; $('auth-msg').textContent = 'ยังไม่ได้ตั้งค่าฐานข้อมูล ใส่ Project URL และ anon key ของ Supabase ในไฟล์ config.js ก่อน (ดูขั้นตอนใน README)'; }
   else setAuthMode(authMode);
 }
 function hideAuth() { $('auth').hidden = true; $('app').hidden = false; $('auth-pass').value = ''; }
@@ -496,9 +502,14 @@ function setUser(u) {
 async function initStore() {
   if (!sb) { showAuth('config'); return; }
   store.assets = true;
-  sb.auth.onAuthStateChange((ev, session) => setUser(session ? session.user : null));
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (ev === 'PASSWORD_RECOVERY') recovering = true;
+    if (recovering && session) { user = session.user; authMode = 'reset'; showAuth('login'); return; }
+    setUser(session ? session.user : null);
+  });
   const {data: d} = await sb.auth.getSession();
-  if (d && d.session) setUser(d.session.user); else if (!user) showAuth('login');
+  if (recovering) { if (d && d.session) { user = d.session.user; authMode = 'reset'; } showAuth('login'); }
+  else if (d && d.session) setUser(d.session.user); else if (!user) showAuth('login');
 }
 const UNAME_RE = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
 function signupError(e) {
@@ -515,6 +526,28 @@ async function authSubmit() {
   const signup = authMode === 'signup', ident = $('auth-email').value.trim(), password = $('auth-pass').value, err = $('auth-err'), btn = $('auth-submit');
   const uname = $('auth-uname').value.trim().toLowerCase();
   $('auth-ok').hidden = true;
+  if (authMode === 'reset') {
+    if (password.length < 6) { err.textContent = 'รหัสผ่านใหม่ต้องยาวอย่างน้อย 6 ตัว'; return; }
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังบันทึก';
+    try {
+      const res = await sb.auth.updateUser({password});
+      if (res.error) err.textContent = /same|different/i.test(res.error.message || '') ? 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม' : /session|expired|invalid/i.test(res.error.message || '') ? 'ลิงก์หมดอายุหรือใช้ไปแล้ว กด "ลืมรหัสผ่าน?" เพื่อขอลิงก์ใหม่' : 'ตั้งรหัสผ่านไม่สำเร็จ: ' + res.error.message;
+      else { recovering = false; authMode = 'login'; $('auth-cancel').hidden = true; history.replaceState(null, '', location.pathname); const u = res.data.user || user; user = null; setUser(u); toast('ตั้งรหัสผ่านใหม่แล้ว'); }
+    } catch (e) { err.textContent = 'เชื่อมต่อไม่ได้ ลองอีกครั้ง'; }
+    btn.disabled = false; btn.textContent = AUTH_BTN[authMode]; return;
+  }
+  if (authMode === 'forgot') {
+    if (!ident) { err.textContent = 'กรอกอีเมลหรือชื่อผู้ใช้ของบัญชี'; return; }
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังส่ง';
+    try {
+      let email = ident;
+      if (!ident.includes('@')) { const r = await sb.rpc('email_for_username', {u: ident}); if (r.error) throw r.error; email = r.data || ''; }
+      const res = email ? await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname}) : {error: null};
+      if (res.error && /not.?authorized|rate.?limit/i.test((res.error.code || '') + ' ' + (res.error.message || ''))) err.textContent = /rate/i.test((res.error.code || '') + res.error.message) ? 'ขอลิงก์บ่อยเกินไป รอสักครู่แล้วลองใหม่' : 'ระบบส่งอีเมลให้บัญชีนี้ไม่ได้ ผู้ดูแลต้องตั้งค่าการส่งอีเมล (SMTP) ใน Supabase ก่อน';
+      else { const ok = $('auth-ok'); ok.textContent = 'ถ้ามีบัญชีนี้ในระบบ เราส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลของบัญชีแล้ว เปิดอีเมลแล้วกดลิงก์ (ถ้าไม่เจอ ลองดูในโฟลเดอร์สแปม)'; ok.hidden = false; }
+    } catch (e) { err.textContent = 'เชื่อมต่อไม่ได้ ลองอีกครั้ง'; }
+    btn.disabled = false; btn.textContent = AUTH_BTN[authMode]; return;
+  }
   if (signup) {
     if (!UNAME_RE.test(uname)) { err.textContent = 'ชื่อผู้ใช้ใช้ได้เฉพาะ a-z ตัวเลข . _ - ยาว 3 ถึง 30 ตัว และขึ้นต้นด้วยตัวอักษรหรือตัวเลข'; return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ident)) { err.textContent = 'กรอกอีเมลให้ถูกต้อง เช่น name@example.com'; return; }
@@ -538,7 +571,7 @@ async function authSubmit() {
       else { const res = await sb.auth.signInWithPassword({email, password}); if (res.error) err.textContent = /not confirmed/i.test(res.error.message || '') ? 'ยังไม่ได้ยืนยันอีเมล กดลิงก์ในอีเมลยืนยันก่อน' : 'อีเมล ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง'; }
     }
   } catch (e) { err.textContent = 'เชื่อมต่อไม่ได้ ลองอีกครั้ง'; }
-  btn.disabled = false; btn.textContent = authMode === 'signup' ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
+  btn.disabled = false; btn.textContent = AUTH_BTN[authMode];
 }
 let myUname = null;
 async function loadUname() {
@@ -598,7 +631,6 @@ function render() {
   const chip = $('sync'), ct = $('sync-text');
   chip.className = 'chip ' + (store.mode === 'cloud' && store.confirmed ? 'ok' : store.mode === 'error' ? 'bad' : 'wait');
   ct.textContent = store.mode === 'cloud' && store.confirmed ? 'บันทึกอัตโนมัติ' : store.mode === 'error' ? 'เชื่อมต่อไม่ได้' : 'กำลังโหลด';
-  $('demo-banner').hidden = !isDemo();
   $('slow-banner').hidden = !store.slow;
   $('loan-files-wrap').hidden = $('pay-slip-wrap').hidden = !store.assets;
   $('pay-slip-none').hidden = !!store.assets || store.mode === 'loading';
@@ -623,6 +655,7 @@ function payRow(p, withLoan) {
 
 function renderOverview() {
   if (!store.ready) { $('ov-upcoming').innerHTML = $('ov-recent').innerHTML = loading(); return; }
+  $('ov-empty').hidden = loans().length > 0;
   const t = todayISO(), sum = {lend: {out: 0, n: 0, i: 0, ir: 0}, borrow: {out: 0, n: 0, i: 0, ir: 0}};
   const follow = []; let lateN = 0, lateSum = 0, soonN = 0, soonSum = 0;
   for (const l of loans()) {
@@ -667,7 +700,7 @@ function renderContracts() {
     return '<button class="card loan" type="button" data-act="open-loan" data-id="' + esc(l.id) + '"><span class="head"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="name">' + esc(l.name) + '</span><br><span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span> ' + st + (l.counterpartyId ? ' <span class="pill">เชื่อมบัญชีแล้ว</span>' : '') + '</span></span>' +
       '<span><span class="note">เงินต้นคงเหลือ</span><br><span class="out-amt num">' + fmt(c.outstanding) + '</span></span><span class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '"><i style="width:' + c.pct + '%"></i></span>' +
       '<span class="meta"><span>คืนแล้ว ' + c.pct + '% ของ ' + fmt(l.principal) + '</span><span>' + (c.next ? 'งวดถัดไป ' + dfmt(c.next.due) : 'ไม่มีงวดค้าง') + '</span></span></button>';
-  }).join('') : '<div class="empty">ไม่พบสัญญา</div>';
+  }).join('') : '<div class="empty">' + (loans().length ? 'ไม่พบสัญญาที่ตรงกับการค้นหา' : 'ยังไม่มีสัญญา กด "+ เพิ่มสัญญา" เพื่อเริ่มจด หรือ "ใส่รหัสเชิญ" ถ้าอีกฝ่ายส่งรหัสมาให้') + '</div>';
 }
 
 function renderDetail(l) {
@@ -700,6 +733,21 @@ function linkCard(l) {
   else body = '<p class="note" style="margin:0">ให้' + other + 'เห็นสัญญานี้ในบัญชีของเขาเอง โดยไม่ต้องใช้รหัสผ่านร่วมกัน สร้างรหัสเชิญแล้วส่งให้เขา</p><div class="actions"><button class="btn sm primary" type="button" data-act="make-code" data-id="' + id + '">สร้างรหัสเชิญ</button></div>';
   return '<div class="card"><h2>เชื่อมบัญชีกับ' + (l.mine ? other : 'คู่สัญญา') + '</h2>' + body + '</div>';
 }
+function renderInvite() {
+  const l = loanById($('invite-loan').value), box = $('invite-body'); if (!l) { box.innerHTML = ''; return; }
+  const id = esc(l.id);
+  box.innerHTML = l.inviteCode ? '<div class="preview"><span class="note">รหัสเชิญของสัญญานี้</span><span class="dbig num" style="letter-spacing:.12em">' + esc(l.inviteCode) + '</span></div><div class="actions"><button class="btn primary" type="button" data-act="copy-invite" data-id="' + id + '">คัดลอกข้อความเชิญ</button><button class="btn" type="button" data-act="make-code" data-id="' + id + '">เปลี่ยนรหัสใหม่</button><button class="btn" type="button" data-act="cancel-code" data-id="' + id + '">ยกเลิกรหัส</button></div>'
+    : '<div class="actions" style="margin-top:0"><button class="btn primary" type="button" data-act="make-code" data-id="' + id + '">สร้างรหัสเชิญ</button></div>';
+}
+function openInvite() {
+  const list = data.loans.filter(l => l.mine && !l.counterpartyId);
+  if (!data.loans.some(l => l.mine)) { toast('เพิ่มสัญญาก่อน แล้วจึงสร้างรหัสเชิญได้'); openLoanForm(null); return; }
+  if (!list.length) { toast('สัญญาที่คุณสร้างเชื่อมบัญชีครบทุกสัญญาแล้ว'); return; }
+  $('invite-loan').innerHTML = list.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + ' · ' + KIND[l.kind].label + ' · ' + esc(fmt(l.principal)) + '</option>').join('');
+  if (state.loanId && list.some(l => l.id === state.loanId)) $('invite-loan').value = state.loanId;
+  renderInvite(); openDlg('dlg-invite');
+}
+$('invite-loan').addEventListener('change', renderInvite);
 function openJoin(code) { $('join-code').value = code || ''; $('join-err').textContent = ''; openDlg('dlg-join'); }
 function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(8)); return Array.from(b, x => A[x % 32]).join(''); }
 function historyList() {
@@ -878,6 +926,8 @@ document.addEventListener('click', async e => {
         for (const p of pays) await removeAsset(p.slip); for (const f of l.files || []) await removeAsset(f); await del('loans', id); data.payments = data.payments.filter(p => p.loanId !== id); go('contracts'); toast('ลบสัญญาแล้ว'); }); }
     else if (a === 'confirm-pay' || a === 'reject-pay') { const p = data.payments.find(x => x.id === id); if (!p) return; await put('payments', {...p, status: a === 'confirm-pay' ? 'confirmed' : 'rejected'}); toast(a === 'confirm-pay' ? 'ยืนยันรับเงินแล้ว ตัดยอดให้แล้ว' : 'ทำเครื่องหมายว่าไม่ผ่านแล้ว'); }
     else if (a === 'join-open') openJoin('');
+    else if (a === 'invite-open') openInvite();
+    else if (a === 'change-pass') { recovering = true; authMode = 'reset'; showAuth('login'); $('auth-msg').textContent = 'ตั้งรหัสผ่านใหม่สำหรับ ' + (user.email || 'บัญชีของคุณ'); $('auth-cancel').hidden = false; }
     else if (a === 'join-submit') { const code = $('join-code').value.trim().toUpperCase(), e2 = $('join-err'); if (code.length < 6) { e2.textContent = 'กรอกรหัสเชิญ 8 ตัว'; return; }
       const r = await sb.rpc('debtbook_join', {code}); if (r.error) throw r.error;
       if (!r.data) { e2.textContent = 'รหัสไม่ถูกต้อง ถูกใช้ไปแล้ว หรือเป็นสัญญาที่คุณสร้างเอง'; return; }
