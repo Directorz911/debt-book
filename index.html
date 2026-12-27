@@ -240,7 +240,7 @@ tr:last-child td{border-bottom:0}
         <div class="actions" style="margin-top:6px"><button class="btn" data-act="save-uname" type="button">บันทึกชื่อผู้ใช้</button><button class="btn" data-act="change-pass" type="button">เปลี่ยนรหัสผ่าน</button><button class="btn" data-act="logout" type="button">ออกจากระบบ</button></div></div>
       <div class="card"><h2>ข้อมูลเก็บไว้ที่ไหน</h2><p class="note" id="more-storage" style="margin:0"></p></div>
       <div class="card"><h2>วิธีคิดดอกเบี้ยในแอพนี้</h2>
-        <p class="note" style="margin:0"><b>ลดต้นลดดอก</b> คิดดอกเบี้ยรายเดือนจากเงินต้นที่เหลือ ค่างวดเท่ากันทุกงวด · <b>ดอกเบี้ยคงที่</b> คิดจากเงินต้นเต็มจำนวนตลอดสัญญา แล้วหารเท่ากันทุกงวด · <b>ไม่มีดอกเบี้ย</b> แบ่งเงินต้นเท่ากันทุกงวด<br>ทุกครั้งที่บันทึกการชำระ ระบบตัดดอกเบี้ยของงวดนั้นก่อน ส่วนที่เหลือจึงตัดเงินต้น และคุณแก้ตัวเลขเองได้</p>
+        <p class="note" style="margin:0"><b>ลดต้นลดดอก</b> คิดดอกเบี้ยรายเดือนจากเงินต้นที่เหลือ ค่างวดเท่ากันทุกงวด · <b>ดอกเบี้ยคงที่</b> คิดจากเงินต้นเต็มจำนวนตลอดสัญญา แล้วหารเท่ากันทุกงวด · <b>จ่ายดอกรายงวด คืนต้นงวดสุดท้าย</b> จ่ายเฉพาะดอกเบี้ยทุกเดือน แล้วคืนเงินต้นทั้งก้อนในงวดสุดท้าย · <b>ไม่มีดอกเบี้ย</b> แบ่งเงินต้นเท่ากันทุกงวด<br>ทุกครั้งที่บันทึกการชำระ ระบบตัดดอกเบี้ยของงวดนั้นก่อน ส่วนที่เหลือจึงตัดเงินต้น และคุณแก้ตัวเลขเองได้</p>
       </div>
     </section>
   </main>
@@ -256,6 +256,8 @@ dialog::backdrop{background:rgba(8,20,17,.55)}
 label.f{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
 label.f .field{color:var(--ink);font-size:15px}
 textarea.field{min-height:64px;resize:vertical}
+.thdate{display:grid;grid-template-columns:62px minmax(0,1fr) 78px;gap:6px}
+.thdate .field{padding-left:8px;padding-right:6px}
 .kind{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kind label{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:0;cursor:pointer}
 .kind input{position:absolute;opacity:0}
@@ -281,13 +283,14 @@ textarea.field{min-height:64px;resize:vertical}
     <label class="f" style="grid-column:1/-1">ชื่อของคุณ (คู่สัญญาจะเห็นชื่อนี้เมื่อเชื่อมบัญชี)<input class="field" id="loan-owner" autocomplete="off"></label>
     <label class="f">เงินต้น (บาท)<input class="field num" id="loan-principal" inputmode="decimal" autocomplete="off" required></label>
     <label class="f">ดอกเบี้ยต่อปี (%)<input class="field num" id="loan-rate" inputmode="decimal" autocomplete="off" value="0"></label>
-    <label class="f">วิธีคิดดอกเบี้ย<select class="field" id="loan-mode"><option value="reducing">ลดต้นลดดอก</option><option value="flat">ดอกเบี้ยคงที่</option><option value="none">ไม่มีดอกเบี้ย</option></select></label>
+    <label class="f">วิธีคิดดอกเบี้ย<select class="field" id="loan-mode"><option value="reducing">ลดต้นลดดอก</option><option value="flat">ดอกเบี้ยคงที่</option><option value="interest">จ่ายดอกรายงวด คืนต้นงวดสุดท้าย</option><option value="none">ไม่มีดอกเบี้ย</option></select></label>
     <label class="f">จำนวนงวด (รายเดือน)<input class="field num" id="loan-term" inputmode="numeric" autocomplete="off" value="12"></label>
-    <label class="f">วันที่ทำสัญญา<input class="field" id="loan-start" type="date" required></label>
-    <label class="f">วันครบกำหนดงวดแรก<input class="field" id="loan-first" type="date" required></label>
+    <label class="f">วันที่ทำสัญญา<span class="thdate" data-date="loan-start"></span><input id="loan-start" type="hidden"></label>
+    <label class="f">วันครบกำหนดงวดแรก<span class="thdate" data-date="loan-first"></span><input id="loan-first" type="hidden"></label>
   </div>
   <label class="f">บันทึกเพิ่มเติม (คู่สัญญาเห็นได้เมื่อเชื่อมบัญชี)<textarea class="field" id="loan-note" placeholder="เช่น หลักประกัน ผู้ค้ำ เงื่อนไขพิเศษ"></textarea></label>
-  <label class="f" id="loan-files-wrap">แนบสัญญากู้ยืม (รูปหรือ PDF เลือกได้หลายไฟล์)<input class="field" id="loan-files" type="file" accept="image/*,application/pdf" multiple></label>
+  <label class="f" id="loan-files-wrap">แนบสัญญากู้ยืม (รูปหรือ PDF เลือกได้หลายไฟล์) ถ้าเป็นรูป ระบบจะส่งรูปแรกให้ AI อ่าน เพื่อกรอกชื่อ วันที่ และยอดเงินให้<input class="field" id="loan-files" type="file" accept="image/*,application/pdf" multiple></label>
+  <div class="note" id="loan-ai" aria-live="polite"></div>
   <div class="preview" id="loan-preview" aria-live="polite"></div>
   <div class="err" id="loan-err" role="alert"></div>
   <div class="dlg-foot"><button class="btn ghost" type="button" data-act="close-dlg">ยกเลิก</button><button class="btn primary" type="submit" id="loan-save">บันทึกสัญญา</button></div>
@@ -298,7 +301,7 @@ textarea.field{min-height:64px;resize:vertical}
   <label class="f">สัญญา<select class="field" id="pay-loan"></select></label>
   <div class="grid2">
     <label class="f">ชำระงวดที่<select class="field" id="pay-no"></select></label>
-    <label class="f">วันที่โอนจริง<input class="field" id="pay-date" type="date" required></label>
+    <label class="f">วันที่โอนจริง<span class="thdate" data-date="pay-date"></span><input id="pay-date" type="hidden"></label>
     <label class="f">จำนวนเงินที่โอน (บาท)<input class="field num" id="pay-amount" inputmode="decimal" autocomplete="off" required></label>
     <label class="f">ในนี้เป็นดอกเบี้ย (บาท)<input class="field num" id="pay-interest" inputmode="decimal" autocomplete="off"></label>
     <label class="f">ช่องทาง<select class="field" id="pay-method"><option>โอนผ่านธนาคาร</option><option>พร้อมเพย์</option><option>เงินสด</option><option>อื่น ๆ</option></select></label>
@@ -359,13 +362,35 @@ const todayISO = () => iso(new Date());
 const parseISO = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 const addDays = (s, k) => { const d = parseISO(s); d.setDate(d.getDate() + k); return iso(d); };
 const addMonths = (s, k) => { const d = parseISO(s); const t = new Date(d.getFullYear(), d.getMonth() + k, 1); const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d.getDate(), last)); return iso(t); };
-const dfmt = s => s ? parseISO(s).toLocaleDateString('th-TH', {day: 'numeric', month: 'short', year: '2-digit'}) : '-';
+const dfmt = s => s ? parseISO(s).toLocaleDateString('th-TH', {day: 'numeric', month: 'short', year: 'numeric'}) : '-';
 const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 864e5);
 const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const KIND = {lend: {label: 'ลูกหนี้', cls: 'in', verb: 'รับชำระ'}, borrow: {label: 'เจ้าหนี้', cls: 'out', verb: 'จ่ายชำระ'}};
-const MODE = {reducing: 'ลดต้นลดดอก', flat: 'ดอกเบี้ยคงที่', none: 'ไม่มีดอกเบี้ย'};
+const MODE = {reducing: 'ลดต้นลดดอก', flat: 'ดอกเบี้ยคงที่', interest: 'จ่ายดอกรายงวด คืนต้นงวดสุดท้าย', none: 'ไม่มีดอกเบี้ย'};
 let toastTimer;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3200); }
+
+/* ---------- วันที่แบบไทย (พ.ศ.) ---------- */
+const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+function setDate(id, isoStr) {
+  const h = $(id); h.value = isoStr || ''; if (!isoStr) return;
+  const [y, m, d] = isoStr.split('-').map(Number);
+  $(id + '-d').value = String(d); $(id + '-m').value = String(m); $(id + '-y').value = String(y + 543);
+}
+document.querySelectorAll('.thdate').forEach(box => {
+  const id = box.dataset.date, h = $(id);
+  box.innerHTML = '<select class="field" id="' + id + '-d" aria-label="วันที่">' + Array.from({length: 31}, (_, i) => '<option>' + (i + 1) + '</option>').join('') + '</select>' +
+    '<select class="field" id="' + id + '-m" aria-label="เดือน">' + TH_MONTHS.map((n, i) => '<option value="' + (i + 1) + '">' + n + '</option>').join('') + '</select>' +
+    '<input class="field num" id="' + id + '-y" inputmode="numeric" maxlength="4" aria-label="ปี พ.ศ." placeholder="พ.ศ.">';
+  const sync = e => {
+    let y = parseInt($(id + '-y').value, 10); const m = Number($(id + '-m').value); let d = Number($(id + '-d').value);
+    if (!(y >= 2400 && y <= 2700)) { h.value = ''; return; }
+    y -= 543; d = Math.min(d, new Date(y, m, 0).getDate()); $(id + '-d').value = String(d);
+    h.value = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    if (e && e.isTrusted) h.dataset.touched = '1';
+  };
+  box.addEventListener('input', sync); box.addEventListener('change', sync);
+});
 
 /* ---------- loan maths ---------- */
 function schedule(loan) {
@@ -377,6 +402,7 @@ function schedule(loan) {
     let interest, principal;
     if (loan.mode === 'reducing' && r > 0) { interest = r2(bal * r); principal = r2(pmt - interest); }
     else if (loan.mode === 'flat') { interest = r2(P * r); principal = r2(P / n); }
+    else if (loan.mode === 'interest') { interest = r2(P * r); principal = 0; }
     else { interest = 0; principal = r2(P / n); }
     if (i === n) principal = r2(bal);
     bal = r2(bal - principal);
@@ -782,9 +808,48 @@ function openLoanForm(l) {
   $('loan-kind-lend').disabled = $('loan-kind-borrow').disabled = !!(l && l.counterpartyId);
   $('loan-principal').value = l ? l.principal : ''; $('loan-rate').value = l ? l.rate : '0';
   $('loan-mode').value = l ? l.mode : 'reducing'; $('loan-term').value = l ? l.term : '12';
-  $('loan-start').value = l ? l.startDate : t; $('loan-first').value = l ? l.firstDue : addMonths(t, 1);
+  setDate('loan-start', l ? l.startDate : t); setDate('loan-first', l ? l.firstDue : addMonths(t, 1));
   $('loan-note').value = l ? l.note || '' : ''; $('loan-files').value = ''; $('loan-err').textContent = '';
+  lastRead = null; $('loan-ai').textContent = ''; document.querySelectorAll('#loan-form [data-touched]').forEach(el => delete el.dataset.touched);
   loanPreview(); openDlg('dlg-loan');
+}
+let lastRead = null;
+const AI_ERR = {not_configured: 'ยังไม่ได้เปิดใช้การอ่านสัญญาอัตโนมัติ (ผู้ดูแลต้องใส่ API key ของ AI ใน Supabase ก่อน) กรอกข้อมูลเองได้เลย', daily_limit: 'วันนี้ใช้การอ่านอัตโนมัติครบ 10 ครั้งแล้ว กรอกข้อมูลเองได้เลย', bad_key: 'API key ของ AI ใช้ไม่ได้ แจ้งผู้ดูแลระบบ', busy: 'ระบบ AI ไม่ว่าง ลองเลือกไฟล์ใหม่อีกครั้ง', unreadable: 'อ่านข้อมูลจากรูปนี้ไม่ออก กรอกข้อมูลเองได้เลย'};
+async function imageB64(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+}
+async function readContract(file) {
+  const st = $('loan-ai'); lastRead = null;
+  if (!file) { st.textContent = ''; return; }
+  if (!/^image\//.test(file.type)) { st.textContent = 'อ่านอัตโนมัติได้เฉพาะไฟล์รูป ไฟล์ PDF ต้องกรอกข้อมูลเอง'; return; }
+  st.textContent = 'กำลังอ่านข้อมูลจากรูปสัญญา รอสักครู่';
+  try {
+    const image = await imageB64(file);
+    const {data: d, error} = await sb.functions.invoke('debtbook-read-contract', {body: {image, mediaType: 'image/jpeg'}});
+    if (error || !d) throw error || new Error('empty');
+    if (d.error) { st.textContent = AI_ERR[d.error] || 'อ่านรูปนี้ไม่สำเร็จ กรอกข้อมูลเองได้เลย'; return; }
+    lastRead = d.result || null; applyRead();
+  } catch (e) { st.textContent = 'อ่านรูปไม่สำเร็จ กรอกข้อมูลเองได้เลย'; }
+}
+function applyRead() {
+  const r = lastRead; if (!r) return;
+  const lend = $('loan-kind-lend').checked, filled = [];
+  const fill = (id, v, label) => { const el = $(id); if (v == null || v === '' || el.dataset.touched) return; el.value = String(v); if (!filled.includes(label)) filled.push(label); };
+  fill('loan-name', lend ? r.borrower_name : r.lender_name, 'ชื่อคู่สัญญา');
+  fill('loan-owner', lend ? r.lender_name : r.borrower_name, 'ชื่อของคุณ');
+  if (Number(r.principal) > 0) fill('loan-principal', Number(r.principal), 'เงินต้น');
+  if (Number(r.interest_rate) > 0) fill('loan-rate', r2(Number(r.interest_rate) * (r.interest_period === 'month' ? 12 : 1)), 'ดอกเบี้ย');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(r.contract_date || '')) {
+    if (!$('loan-start').dataset.touched) { setDate('loan-start', r.contract_date); filled.push('วันที่ทำสัญญา'); }
+    if (!$('loan-first').dataset.touched) setDate('loan-first', addMonths(r.contract_date, 1));
+  }
+  if (r.collateral) fill('loan-note', 'หลักประกัน: ' + r.collateral, 'หลักประกัน');
+  const unsure = Array.isArray(r.unsure) && r.unsure.length;
+  $('loan-ai').textContent = filled.length ? 'อ่านจากรูปแล้ว: ' + filled.join(', ') + ' ตรวจทานทุกช่องก่อนบันทึก โดยเฉพาะลายมือ' + (unsure ? 'ที่ AI แจ้งว่าอ่านไม่ชัด' : '') + ' และเลือกวิธีคิดดอกเบี้ยกับจำนวนงวดเอง' + (r.interest_period === 'month' ? ' (สัญญาระบุดอกเบี้ยต่อเดือน ระบบแปลงเป็นต่อปีให้แล้ว)' : '') : 'อ่านข้อมูลจากรูปนี้ไม่ออก กรอกข้อมูลเองได้เลย';
+  loanPreview();
 }
 function readLoanForm() {
   return {kind: $('loan-kind-borrow').checked ? 'borrow' : 'lend', name: $('loan-name').value.trim(), phone: $('loan-phone').value.trim(), ownerName: $('loan-owner').value.trim(), principal: r2(num($('loan-principal').value)), rate: num($('loan-rate').value),
@@ -794,16 +859,18 @@ function loanPreview() {
   const f = readLoanForm(), box = $('loan-preview');
   if (!(f.principal > 0) || !f.firstDue) { box.innerHTML = '<span class="note">กรอกเงินต้นและวันครบกำหนดงวดแรก เพื่อดูค่างวดโดยประมาณ</span>'; return; }
   const rows = schedule(f), totalI = rows.reduce((a, r) => a + r.interest, 0);
-  box.innerHTML = '<span>ค่างวด <b class="num">' + fmt(rows[0].amount) + '</b> ต่อเดือน × ' + rows.length + ' งวด</span><span>ดอกเบี้ยรวม <b class="num">' + fmt(totalI) + '</b> · ยอดชำระทั้งหมด <b class="num">' + fmt(f.principal + totalI) + '</b></span><span class="note">งวดสุดท้ายครบกำหนด ' + dfmt(rows[rows.length - 1].due) + '</span>' +
+  box.innerHTML = '<span>' + (f.mode === 'interest' && rows.length > 1 ? 'จ่ายดอกเบี้ย' : 'ค่างวด') + ' <b class="num">' + fmt(rows[0].amount) + '</b> ต่อเดือน × ' + rows.length + ' งวด' + (f.mode === 'interest' && rows.length > 1 ? ' งวดสุดท้ายคืนเงินต้นด้วย รวม <b class="num">' + fmt(rows[rows.length - 1].amount) + '</b>' : '') + '</span><span>ดอกเบี้ยรวม <b class="num">' + fmt(totalI) + '</b> · ยอดชำระทั้งหมด <b class="num">' + fmt(f.principal + totalI) + '</b></span><span class="note">งวดสุดท้ายครบกำหนด ' + dfmt(rows[rows.length - 1].due) + '</span>' +
     (f.mode !== 'none' && f.rate > 15 ? '<span class="w">ดอกเบี้ยเกิน 15% ต่อปี สูงกว่าเพดานที่กฎหมายกำหนดสำหรับการกู้ยืมระหว่างบุคคล (ป.พ.พ. มาตรา 654) ควรตรวจสอบก่อนทำสัญญา</span>' : '');
 }
-$('loan-form').addEventListener('input', loanPreview);
+$('loan-form').addEventListener('input', e => { if (e.isTrusted && e.target.id && e.target.type !== 'file' && e.target.type !== 'radio') e.target.dataset.touched = '1'; loanPreview(); });
+$('loan-files').addEventListener('change', () => { if (!editingLoan) readContract(Array.from($('loan-files').files).find(f => /^image\//.test(f.type)) || $('loan-files').files[0]); });
+document.querySelectorAll('input[name="kind"]').forEach(el => el.addEventListener('change', applyRead));
 $('loan-form').addEventListener('submit', async e => {
   e.preventDefault(); const f = readLoanForm(), err = $('loan-err'), btn = $('loan-save');
   if (!f.name) return err.textContent = 'กรอกชื่อคู่สัญญา';
   if (!(f.principal > 0)) return err.textContent = 'กรอกเงินต้นเป็นตัวเลขมากกว่า 0';
   if (f.rate < 0) return err.textContent = 'ดอกเบี้ยต้องไม่ติดลบ';
-  if (!f.startDate || !f.firstDue) return err.textContent = 'เลือกวันที่ทำสัญญาและวันครบกำหนดงวดแรก';
+  if (!f.startDate || !f.firstDue) return err.textContent = 'กรอกวันที่ทำสัญญาและวันครบกำหนดงวดแรกให้ครบ ปีเป็น พ.ศ. 4 หลัก';
   err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังบันทึก';
   try {
     const loan = {...f, files: editingLoan ? (editingLoan.files || []).slice() : [], closed: editingLoan ? !!editingLoan.closed : false, createdAt: editingLoan ? editingLoan.createdAt || Date.now() : Date.now(), id: editingLoan ? editingLoan.id : newId('l')};
@@ -823,7 +890,7 @@ function openPayForm(loanId, no) {
   if (!open.length) { toast('ยังไม่มีสัญญาที่เปิดอยู่'); return; }
   $('pay-loan').innerHTML = open.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + ' · ' + KIND[l.kind].label + '</option>').join('');
   if (loanId) $('pay-loan').value = loanId;
-  $('pay-date').value = todayISO(); $('pay-note').value = ''; $('pay-slip').value = ''; $('pay-err').textContent = '';
+  setDate('pay-date', todayISO()); $('pay-note').value = ''; $('pay-slip').value = ''; $('pay-err').textContent = '';
   fillPayNo(no); openDlg('dlg-pay');
 }
 function fillPayNo(no) {
@@ -854,7 +921,7 @@ $('pay-form').addEventListener('submit', async e => {
   if (!l) return err.textContent = 'เลือกสัญญา';
   if (!(amount > 0)) return err.textContent = 'กรอกจำนวนเงินที่โอนมากกว่า 0';
   if (interest < 0 || interest > amount) return err.textContent = 'ดอกเบี้ยต้องอยู่ระหว่าง 0 ถึงจำนวนเงินที่โอน';
-  if (!$('pay-date').value) return err.textContent = 'เลือกวันที่โอน';
+  if (!$('pay-date').value) return err.textContent = 'กรอกวันที่โอนให้ครบ ปีเป็น พ.ศ. 4 หลัก';
   err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังบันทึก';
   try {
     const file = $('pay-slip').files[0], slip = file ? await uploadFile(file, l.id) : null, debtor = roleOf(l) === 'debtor';

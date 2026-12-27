@@ -145,3 +145,26 @@ create policy "debtbook loan files insert" on storage.objects for insert to auth
 drop policy if exists "debtbook loan files delete" on storage.objects;
 create policy "debtbook loan files delete" on storage.objects for delete to authenticated
   using (bucket_id = 'debtbook' and owner_id = (select auth.uid())::text and public.debtbook_my_role((storage.foldername(name))[1]) is not null);
+
+-- ============================================================
+-- ส่วนที่ 3: จำกัดการใช้ AI อ่านสัญญา (10 ครั้งต่อวันต่อบัญชี)
+-- ============================================================
+create table if not exists public.debtbook_ai_usage (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  day date not null default current_date,
+  n int not null default 0,
+  primary key (user_id, day)
+);
+alter table public.debtbook_ai_usage enable row level security;
+create or replace function public.debtbook_ai_use() returns boolean
+language plpgsql security definer set search_path = public as $$
+declare cnt int;
+begin
+  if auth.uid() is null then return false; end if;
+  insert into public.debtbook_ai_usage (user_id, day, n) values (auth.uid(), current_date, 1)
+    on conflict (user_id, day) do update set n = public.debtbook_ai_usage.n + 1
+    returning n into cnt;
+  return cnt <= 10;
+end $$;
+revoke execute on function public.debtbook_ai_use() from public, anon;
+grant execute on function public.debtbook_ai_use() to authenticated;
