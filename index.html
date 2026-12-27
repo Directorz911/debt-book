@@ -372,7 +372,7 @@ textarea.field{min-height:64px;resize:vertical}
     <label class="f">วันที่โอนจริง<span class="thdate" data-date="pay-date"></span><input id="pay-date" type="hidden"></label>
     <label class="f">จำนวนเงินที่โอน (บาท)<input class="field num" id="pay-amount" inputmode="decimal" autocomplete="off" required></label>
     <label class="f">ในนี้เป็นดอกเบี้ย (บาท)<input class="field num" id="pay-interest" inputmode="decimal" autocomplete="off"></label>
-    <label class="f">ช่องทาง<select class="field" id="pay-method"><option>โอนผ่านธนาคาร</option><option>พร้อมเพย์</option><option>เงินสด</option><option>อื่น ๆ</option></select></label>
+    <label class="f">ช่องทาง<select class="field" id="pay-method"></select></label>
     <label class="f">บันทึก (ไม่บังคับ)<input class="field" id="pay-note" autocomplete="off"></label>
   </div>
   <label class="f" id="pay-slip-wrap">แนบสลิปการโอนของงวดนี้ (รูปหรือ PDF)<input class="field" id="pay-slip" type="file" accept="image/*,application/pdf"></label>
@@ -1242,13 +1242,20 @@ $('plan-form').addEventListener('submit', async e => {
   btn.disabled = false; btn.textContent = planEditing ? 'บันทึกการแก้ไข' : 'บันทึกกำหนดชำระใหม่';
 });
 
+// ชื่อธนาคารที่ตัวอ่านสลิปส่งมา → ชื่อเต็มพร้อมตัวย่อ
+const BANK_LABEL = {'กสิกรไทย': 'กสิกรไทย (KBank)', 'ไทยพาณิชย์': 'ไทยพาณิชย์ (SCB)', 'กรุงไทย': 'กรุงไทย (KTB)', 'กรุงเทพ': 'กรุงเทพ (BBL)', 'กรุงศรี': 'กรุงศรีอยุธยา (BAY)', 'ttb': 'ทหารไทยธนชาต (ttb)', 'ออมสิน': 'ออมสิน (GSB)', 'ธ.ก.ส.': 'ธ.ก.ส. (BAAC)', 'อาคารสงเคราะห์': 'อาคารสงเคราะห์ (GHB)', 'UOB': 'ยูโอบี (UOB)', 'CIMB': 'ซีไอเอ็มบี ไทย (CIMB)', 'KKP': 'เกียรตินาคินภัทร (KKP)', 'LH Bank': 'แลนด์ แอนด์ เฮ้าส์ (LH Bank)', 'TrueMoney': 'ทรูมันนี่ วอลเล็ท', 'ShopeePay': 'ShopeePay', 'พร้อมเพย์': 'พร้อมเพย์'};
+const bankLabel = b => BANK_LABEL[b] || b || '';
+const bankMethod = b => !b ? '' : /TrueMoney|ShopeePay|พร้อมเพย์/.test(b) ? 'โอนผ่าน' + bankLabel(b) : 'โอนผ่านธนาคาร' + bankLabel(b);
+$('pay-method').innerHTML = '<option>โอนผ่านธนาคาร</option><optgroup label="ระบุธนาคาร">' + Object.keys(BANK_LABEL).map(b => '<option>' + esc(bankMethod(b)) + '</option>').join('') + '</optgroup><option>เงินสด</option><option>อื่น ๆ</option>';
+let payMethodTouched = false;
+$('pay-method').addEventListener('change', e => { if (e.isTrusted) payMethodTouched = true; });
 let paySlip = {info: null, job: null}, payAmountTouched = false;
 function slipInfoHtml(info, amount) {
   if (!info) return '';
   if (!info.read) return '<span class="note">เครื่องนี้อ่านข้อมูลจากสลิปอัตโนมัติไม่ได้ (หรือเป็นไฟล์ PDF) รายการจะรอเจ้าหนี้ตรวจเอง</span>';
   const amt = info.amount != null ? info.amount : info.amountGuess, lines = [];
   lines.push('<span><b>อ่านจากสลิป</b> ' + (amt != null ? 'ยอด <b class="num">' + fmt(amt) + '</b>' + (info.amount == null ? ' (ไม่มั่นใจ)' : '') : 'อ่านยอดเงินไม่ออก') + (info.date ? ' · ' + dfmt(info.date) + (info.time ? ' ' + esc(info.time) + ' น.' : '') : '') + '</span>');
-  if (info.to || info.bank) lines.push('<span class="note">' + (info.to ? 'ผู้รับ ' + esc(info.to) : '') + (info.to && info.bank ? ' · ' : '') + (info.bank ? 'ธนาคาร ' + esc(info.bank) : '') + '</span>');
+  if (info.to || info.bank) lines.push('<span class="note">' + (info.to ? 'ผู้รับ ' + esc(info.to) : '') + (info.to && info.bank ? ' · ' : '') + (info.bank ? 'โอนจาก ' + esc(bankLabel(info.bank)) : '') + '</span>');
   lines.push(info.refFromQR ? '<span><span class="pill good">พบ QR ตรวจสอบ</span> <span class="note">เลขที่รายการลงท้าย ' + esc(info.ref.slice(-6)) + '</span></span>' : '<span><span class="pill warn">ไม่พบ QR บนสลิป</span> <span class="note">ใช้รูปสลิปต้นฉบับจากแอพธนาคาร</span></span>');
   if (amt != null && amount > 0 && Math.abs(amt - amount) > 0.01) lines.push('<span class="w">ยอดในสลิปไม่ตรงกับจำนวนเงินที่กรอก (' + fmt(amount) + ')</span>');
   return lines.join('');
@@ -1263,6 +1270,7 @@ $('pay-slip').addEventListener('change', () => {
     paySlip.info = info;
     if (info.amount != null && !payAmountTouched) { $('pay-amount').value = Number(info.amount).toFixed(2); paySplit(); }
     if (info.date && !$('pay-date').dataset.touched) setDate('pay-date', info.date);
+    if (info.bank && !payMethodTouched && BANK_LABEL[info.bank]) $('pay-method').value = bankMethod(info.bank);
     showSlipInfo(); return info;
   });
   paySlip.job = job;
@@ -1277,7 +1285,7 @@ function openPayForm(loanId, no) {
   if (!open.length) { toast('ยังไม่มีสัญญาที่เปิดอยู่'); return; }
   $('pay-loan').innerHTML = open.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + ' · ' + KIND[l.kind].label + '</option>').join('');
   if (loanId) $('pay-loan').value = loanId;
-  paySlip = {info: null, job: null}; payAmountTouched = false; delete $('pay-date').dataset.touched; $('pay-slipinfo').hidden = true;
+  paySlip = {info: null, job: null}; payAmountTouched = false; payMethodTouched = false; $('pay-method').value = 'โอนผ่านธนาคาร'; delete $('pay-date').dataset.touched; $('pay-slipinfo').hidden = true;
   setDate('pay-date', todayISO()); $('pay-note').value = ''; $('pay-slip').value = ''; $('pay-err').textContent = '';
   fillPayNo(no); openDlg('dlg-pay');
 }
@@ -1351,7 +1359,7 @@ document.addEventListener('change', async e => {
   if (e.target.classList.contains('slip-add')) {
     const p = data.payments.find(x => x.id === e.target.dataset.pay), file = e.target.files[0]; if (!p || !file) return;
     toast('กำลังอัปโหลดสลิป');
-    try { const old = p.slip, info = await analyzeSlip(file), slip = await uploadFile(file, p.loanId); await put('payments', {...p, slip, slipInfo: slipMeta(info)}); await removeAsset(old); const auto = await tryAuto(p.id); toast(auto && auto.ok ? 'ตรวจสลิปผ่าน ระบบตัดยอดให้แล้ว' : auto && auto.reasons && auto.reasons.length ? 'แนบสลิปแล้ว (ตรวจอัตโนมัติไม่ผ่าน: ' + auto.reasons[0] + ')' : 'แนบสลิปแล้ว'); }
+    try { const old = p.slip, info = await analyzeSlip(file), slip = await uploadFile(file, p.loanId); await put('payments', {...p, slip, slipInfo: slipMeta(info), method: info.bank && BANK_LABEL[info.bank] && (!p.method || p.method === 'โอนผ่านธนาคาร') ? bankMethod(info.bank) : p.method}); await removeAsset(old); const auto = await tryAuto(p.id); toast(auto && auto.ok ? 'ตรวจสลิปผ่าน ระบบตัดยอดให้แล้ว' : auto && auto.reasons && auto.reasons.length ? 'แนบสลิปแล้ว (ตรวจอัตโนมัติไม่ผ่าน: ' + auto.reasons[0] + ')' : 'แนบสลิปแล้ว'); }
     catch (ex) { toast(ex && ex.code === '23505' ? failMsg(ex) : (ex && ex.message) || 'อัปโหลดสลิปไม่สำเร็จ'); }
     return;
   }
