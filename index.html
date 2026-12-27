@@ -179,6 +179,9 @@ body{-webkit-tap-highlight-color:transparent}
 .cbtn{text-decoration:none;color:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rejcard{border-color:transparent;background:var(--crit-soft);display:grid;gap:8px}
 .rejcard .rejt{color:var(--crit)}.rejwhy{background:var(--surface);border-radius:10px;padding:8px 10px;font-size:14px}.rejwhy b{color:var(--crit);font-weight:600;margin-right:4px}
+.pendcard{border:2px solid var(--warn)}
+@media (max-width:600px){.row:has(.btn ~ .btn){flex-wrap:wrap}.row:has(.btn ~ .btn)>.grow{flex:1 1 0;min-width:0}.row:has(.btn ~ .btn)>div:last-child{width:100%;display:flex!important;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}}
+@media (max-width:520px){.tiles .tile:first-child:nth-last-child(even){grid-column:auto}}
 .ackcard{border-color:transparent;background:var(--warn-soft);display:grid;gap:8px}.ackcard .ackt{color:var(--warn)}.ackcard .btn:not(.primary){background:var(--surface)}
 .ackcard ul,.rows .t2 ul{margin:2px 0 0;padding-left:18px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}.chips .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
@@ -1142,13 +1145,15 @@ function rejectedCards(d) {
   }
   return out.slice(0, 3).join('');
 }
-function debtRow(x, btn) {
-  const {l, r, dd} = x, dt = parseISO(r.due), cls = r.pending > 0 ? 'wait' : dd < 0 ? 'late' : dd <= 7 ? 'soon' : '';
-  const st = r.pending > 0 ? '<span class="pill warn">รอเจ้าหนี้ยืนยัน</span>' : dd < 0 ? '<span class="pill crit">เกินกำหนด ' + (-dd) + ' วัน</span>' : dd === 0 ? '<span class="pill warn">ครบกำหนดวันนี้</span>' : dd <= 7 ? '<span class="pill warn">อีก ' + dd + ' วัน</span>' : '<span class="pill">อีก ' + dd + ' วัน</span>';
+function debtRow(x, btn, kind) {
+  const {l, r, dd} = x, lend = kind === 'lend', dt = parseISO(r.due), cls = r.pending > 0 ? 'wait' : dd < 0 ? 'late' : dd <= 7 ? 'soon' : '';
+  const st = r.pending > 0 ? '<span class="pill warn">' + (lend ? 'รอคุณยืนยัน' : 'รอเจ้าหนี้ยืนยัน') + '</span>' : dd < 0 ? '<span class="pill crit">เกินกำหนด ' + (-dd) + ' วัน</span>' : dd === 0 ? '<span class="pill warn">ครบกำหนดวันนี้</span>' : dd <= 7 ? '<span class="pill warn">อีก ' + dd + ' วัน</span>' : '<span class="pill">อีก ' + dd + ' วัน</span>';
+  const chase = lend && dd < 0 && !(r.pending > 0) ? contactBtns(l.them) : '';
   return '<div class="drow ' + cls + '"><div class="dday"><b class="num">' + dt.getDate() + '</b><span>' + dt.toLocaleDateString('th-TH', {month: 'short', year: '2-digit'}) + '</span></div>' +
-    '<div style="min-width:0"><div class="st1">งวดที่ ' + r.n + '</div><div class="st2" style="overflow-wrap:anywhere">จ่ายให้ ' + esc(l.name) + '</div><div class="st2">เหลือหนี้หลังจ่าย <b class="num" style="color:var(--ink)">' + fmt(x.balAfter) + '</b></div></div>' +
+    '<div style="min-width:0"><div class="st1">งวดที่ ' + r.n + '</div><div class="st2" style="overflow-wrap:anywhere">' + (lend ? 'รับจาก ' : 'จ่ายให้ ') + esc(l.name) + '</div><div class="st2">' + (lend ? 'ลูกหนี้คงค้างหลังงวดนี้ ' : 'เหลือหนี้หลังจ่าย ') + '<b class="num" style="color:var(--ink)">' + fmt(x.balAfter) + '</b></div></div>' +
     '<div class="send"><span class="amt num">' + fmt(r.left) + '</span>' + st + '</div>' +
-    (btn && !(r.pending > 0) ? '<div style="grid-column:2/-1"><button class="btn sm primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระพร้อมสลิป' : 'บันทึกจ่ายงวดนี้') + '</button> ' + qrBtn(l, r.no) + '</div>' : '') + '</div>';
+    (r.pending > 0 && lend ? '<div style="grid-column:2/-1"><button class="btn sm primary" type="button" data-act="nav" data-view="history">ไปตรวจสลิป</button></div>' : '') +
+    (btn && !(r.pending > 0) ? '<div class="crow" style="grid-column:2/-1;margin-top:0"><button class="btn sm primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (lend ? 'บันทึกรับชำระ' : roleOf(l) === 'debtor' ? 'แจ้งชำระพร้อมสลิป' : 'บันทึกจ่ายงวดนี้') + '</button>' + qrBtn(l, r.no) + chase + '</div>' : '') + '</div>';
 }
 function debtTable(d) {
   if (!d.rows.length) return '<div class="card"><div class="empty">ไม่มีงวดค้างชำระ</div></div>';
@@ -1156,9 +1161,9 @@ function debtTable(d) {
   const sum = a => a.reduce((t, x) => t + x.r.left, 0);
   const grp = (cls, title, rows, btn, fold) => { if (!rows.length) return '';
     const first = fold ? rows.slice(0, 6) : rows, rest = fold ? rows.slice(6) : [];
-    return '<div class="card dgroup ' + cls + '"><div class="dghead"><b>' + title + '</b><span>' + rows.length + ' งวด · รวม <b class="num">' + fmt(sum(rows)) + '</b></span></div><div class="drows">' + first.map((x, i) => debtRow(x, btn || i === 0)).join('') + '</div>' +
-      (rest.length ? '<details class="more"><summary>ดูอีก ' + rest.length + ' งวดที่เหลือ</summary><div class="drows">' + rest.map(x => debtRow(x, false)).join('') + '</div></details>' : '') + '</div>'; };
-  return grp('late', 'เลยกำหนดแล้ว ควรจ่ายก่อน', late, true) + grp('soon', 'ครบกำหนดภายใน 7 วัน', soon, true) + grp('', 'ยังไม่ถึงกำหนด', later, false, true);
+    return '<div class="card dgroup ' + cls + '"><div class="dghead"><b>' + title + '</b><span>' + rows.length + ' งวด · รวม <b class="num">' + fmt(sum(rows)) + '</b></span></div><div class="drows">' + first.map((x, i) => debtRow(x, btn || i === 0, d.kind)).join('') + '</div>' +
+      (rest.length ? '<details class="more"><summary>ดูอีก ' + rest.length + ' งวดที่เหลือ</summary><div class="drows">' + rest.map(x => debtRow(x, false, d.kind)).join('') + '</div></details>' : '') + '</div>'; };
+  return grp('late', d.kind === 'lend' ? 'เลยกำหนดแล้ว ควรติดตาม' : 'เลยกำหนดแล้ว ควรจ่ายก่อน', late, true) + grp('soon', 'ครบกำหนดภายใน 7 วัน', soon, true) + grp('', 'ยังไม่ถึงกำหนด', later, false, true);
 }
 const sect = (t, sub) => '<div class="sect"><h2>' + t + '</h2>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>';
 function debtorDash(d) {
@@ -1181,14 +1186,18 @@ function debtorDash(d) {
     sect('ประวัติการจ่าย') + '<div class="duo2"><div class="card"><h2>ยอดที่จ่ายคืน 6 เดือนล่าสุด</h2>' + monthChart('borrow') + '</div>' + recentCard('borrow', 'การชำระล่าสุด') + '</div>';
 }
 function creditorDash(d) {
+  const pend = payments().filter(p => { const l = loanById(p.loanId); return l && l.kind === 'lend' && p.status === 'pending' && roleOf(l) === 'creditor'; }).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0));
+  const tile = (cls, l, v, t) => '<div class="tile ' + cls + '"><div class="l">' + l + '</div><div class="v num">' + v + '</div>' + (t ? '<div class="t">' + t + '</div>' : '') + '</div>';
   return '<div class="hero"><div class="lbl">มุมมองเจ้าหนี้ · ยอดที่ลูกหนี้ยังค้างคุณทั้งหมด</div><div class="big num">' + fmt(d.out) + '</div>' +
     '<div class="prog"><i style="width:' + d.pct + '%"></i></div><div class="hero-row"><span>ได้รับคืนแล้ว ' + d.pct + '% · ' + d.paidN + ' จาก ' + d.totalN + ' งวด</span><span>ลูกหนี้ ' + d.act.length + ' ราย</span></div>' +
     '<div class="hero-actions"><button class="btn" data-act="pay" type="button">บันทึกรับชำระ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button><button class="btn" data-act="invite-open" type="button">สร้างรหัสเชิญ</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button></div></div>' +
-    '<div class="alerts">' + (d.pendN ? '<div class="alert warn"><div class="n num">' + d.pendN + ' รายการ</div><div class="t">ลูกหนี้แจ้งชำระแล้ว รอคุณยืนยัน <button class="more" style="color:inherit;text-decoration:underline;background:none;border:0;padding:0" data-act="nav" data-view="history" type="button">ไปตรวจ</button></div></div>' : '') +
-    '<div class="alert ' + (d.lateN ? 'crit' : '') + '"><div class="n num">' + d.lateN + ' งวด</div><div class="t">ลูกหนี้ค้างเกินกำหนด' + (d.lateN ? ' รวม ' + fmt(d.lateSum) : '') + '</div></div><div class="alert ' + (d.soonN ? 'warn' : '') + '"><div class="n num">' + d.soonN + ' งวด</div><div class="t">ครบกำหนดใน 7 วัน' + (d.soonN ? ' รวม ' + fmt(d.soonSum) : '') + '</div></div><div class="alert"><div class="n num">' + fmt(d.monthPaid) + '</div><div class="t">ได้รับแล้วเดือนนี้ จากที่ต้องได้อีก ' + fmt(d.monthDue) + '</div></div></div>' +
-    '<div class="card"><h2>ลูกหนี้ของคุณ</h2>' + whoCards(d) + '</div>' +
-    '<div class="card"><h2>งวดที่จะได้รับ</h2><p class="note" style="margin:-4px 0 4px">ทุกงวดที่ลูกหนี้ยังต้องจ่าย เรียงตามวันครบกำหนด</p>' + dueTable(d) + '</div>' +
-    '<div class="card"><h2>ยอดที่ได้รับคืน 6 เดือนล่าสุด</h2>' + monthChart('lend') + '</div>' + recentCard('lend', 'การรับชำระล่าสุด');
+    (pend.length ? sect('รอคุณตรวจ', 'ลูกหนี้แจ้งชำระแล้ว ' + pend.length + ' รายการ') + '<div class="card pendcard"><div class="rows">' + pend.slice(0, 5).map(p => payRow(p, true)).join('') + '</div>' + (pend.length > 5 ? '<div class="actions"><button class="btn sm" type="button" data-act="nav" data-view="history">ดูอีก ' + (pend.length - 5) + ' รายการ</button></div>' : '') + '</div>' : '') +
+    sect('สรุปเดือนนี้') +
+    '<div class="tiles">' + tile(d.lateN ? 'crit' : 'good', 'ลูกหนี้ค้างเกินกำหนด', d.lateN + ' งวด', d.lateN ? 'รวม ' + fmt(d.lateSum) : 'ไม่มีค้าง') + tile(d.soonN ? 'warn' : '', 'ครบกำหนดใน 7 วัน', d.soonN + ' งวด', d.soonN ? 'รวม ' + fmt(d.soonSum) : '') + tile('good', 'ได้รับแล้วเดือนนี้', fmt(d.monthPaid)) + tile('', 'ยังต้องได้รับเดือนนี้', fmt(d.monthDue)) + '</div>' +
+    sect('งวดที่จะได้รับ', 'เรียงตามวันครบกำหนด') +
+    '<div class="legend"><span><i class="crit"></i>เลยกำหนด</span><span><i class="warn"></i>ใกล้ครบกำหนด / รอคุณยืนยัน</span><span><i class="good"></i>ได้รับแล้ว</span><span><i></i>ยังไม่ถึงกำหนด</span></div>' + debtTable(d) +
+    sect('ลูกหนี้ของคุณ', 'แตะเพื่อเปิดสัญญา') + whoCards(d) +
+    sect('ประวัติการรับชำระ') + '<div class="duo2"><div class="card"><h2>ยอดที่ได้รับคืน 6 เดือนล่าสุด</h2>' + monthChart('lend') + '</div>' + recentCard('lend', 'การรับชำระล่าสุด') + '</div>';
 }
 function renderOverview() {
   const body = $('ov-body'), seg = $('dash-seg');
