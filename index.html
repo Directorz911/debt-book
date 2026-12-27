@@ -70,6 +70,32 @@ main{padding:8px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
 .banner.ok{background:var(--good-soft);color:var(--good)}
 .err:not(:empty){background:var(--crit-soft);padding:8px 12px;border-radius:10px}
 </style>
+<style>
+/* มุมมอง iPhone: หัวแอพสีแบรนด์ติดบน, คอลัมน์เดียว, แถบเมนูล่าง, ฟอร์มเลื่อนขึ้นจากด้านล่าง */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+@media (max-width:899px){
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:8;background:var(--accent)}
+  .top{position:sticky;top:0;z-index:7;background:var(--accent);color:var(--accent-ink);padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));margin-bottom:10px}
+  .top .logo{background:rgba(255,255,255,.18);color:inherit}
+  .top .chip{background:transparent;border-color:rgba(255,255,255,.35);color:inherit}
+  .top .chip.ok i{background:#7CF0C4}
+  .top .btn.primary{background:rgba(255,255,255,.18);border-color:transparent;color:inherit}
+  .app{max-width:520px}
+  .tab{min-height:52px}
+  .field,label.f .field{font-size:16px}
+  .btn{min-height:44px}.btn.sm{min-height:36px}
+  .actions .btn{flex:1 1 auto}
+  .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+  dialog[open]{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:100%;border-radius:22px 22px 0 0;max-height:calc(100% - 20px - env(safe-area-inset-top,0px));animation:sheet-up .22s ease-out}
+  dialog .dlg{padding:10px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  dialog .dlg::before{content:"";width:40px;height:4px;border-radius:4px;background:var(--line);justify-self:center}
+  dialog .dlg-foot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom,0px));background:var(--surface);margin:0 -16px calc(-16px - env(safe-area-inset-bottom,0px));padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+  dialog .dlg-foot .btn{flex:1}
+  .hero{border-radius:18px}
+}
+@keyframes sheet-up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+</style>
 <div class="auth" id="auth" hidden><form class="card auth-card" id="auth-form" novalidate>
   <div class="brand"><div class="logo" aria-hidden="true">฿</div><h1>สมุดเจ้าหนี้ ลูกหนี้</h1></div>
   <div class="seg" id="auth-seg" role="group" aria-label="เลือกเข้าสู่ระบบหรือสมัครสมาชิก" style="justify-self:start"><button type="button" data-auth="login" aria-pressed="true">เข้าสู่ระบบ</button><button type="button" data-auth="signup" aria-pressed="false">สมัครสมาชิก</button></div>
@@ -207,6 +233,19 @@ tr:last-child td{border-bottom:0}
 .file .fn{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
 .file .x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px}
 .note{font-size:13px;color:var(--muted)}
+.sbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface2);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:500}
+.srow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);min-width:0}
+.srows .srow:first-child{border-top:0}
+.srow.void{opacity:.55}
+.sno{width:36px;height:36px;border-radius:11px;background:var(--surface2);display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
+.srow .grow{flex:1;min-width:0}.srow .t1{font-weight:500;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.srow .t2{font-size:13px;color:var(--muted)}
+.send{display:grid;gap:6px;justify-items:end;flex:none}.send .amt{font-weight:600;white-space:nowrap}
+.sact{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+details.old > summary{display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none}
+details.old > summary::-webkit-details-marker{display:none}
+details.old > summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);flex:none;margin-right:4px}
+details.old[open] > summary::after{transform:rotate(-135deg)}
+details.old[open] > summary{margin-bottom:6px}
 </style>
     <section id="v-contracts" hidden>
       <div id="c-list">
@@ -481,7 +520,7 @@ function calc(loan) {
 function rowPill(r) {
   const t = todayISO();
   if (r.state === 'paid') return '<span class="pill good">ชำระแล้ว</span>';
-  if (r.state === 'void') return '<span class="pill">ยกเลิก ใช้กำหนดชำระใหม่แทน</span>';
+  if (r.state === 'void') return '<span class="pill">ยกเลิก</span>';
   if (r.pending > 0) return '<span class="pill warn">รอยืนยัน ' + fmt(r.pending) + '</span>';
   if (r.state === 'late') return '<span class="pill crit">เกินกำหนด ' + daysBetween(r.due, t) + ' วัน</span>';
   if (r.state === 'part') return '<span class="pill warn">ชำระบางส่วน</span>';
@@ -788,18 +827,39 @@ function renderDetail(l) {
     '<div style="margin-top:14px"><div class="note">เงินต้นคงเหลือ</div><div class="dbig num">' + fmt(c.outstanding) + '</div><div class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '" style="margin-top:8px"><i style="width:' + c.pct + '%"></i></div><div class="meta" style="margin-top:4px"><span>คืนเงินต้นแล้ว ' + fmt(c.curP) + ' (' + c.pct + '%)</span><span>' + (c.seg ? 'จากยอดหนี้ตามข้อตกลงใหม่ ' : 'จากเงินต้น ') + fmt(c.base) + '</span></div></div>' +
     '<div class="stats"><div class="stat"><div class="l">ดอกเบี้ย</div><div class="v">' + (c.cur.mode === 'none' ? 'ไม่มี' : esc(String(c.cur.rate)) + '% ต่อปี · ' + MODE[c.cur.mode]) + '</div></div>' +
     '<div class="stat"><div class="l">ดอกเบี้ยชำระแล้ว</div><div class="v num">' + fmt(c.paidI) + '</div></div><div class="stat"><div class="l">ดอกเบี้ยคงเหลือตามสัญญา</div><div class="v num">' + fmt(c.intLeft) + '</div></div>' +
-    '<div class="stat"><div class="l">' + (c.seg ? 'กำหนดชำระใหม่ครั้งที่ ' + c.seg : c.cur.agreed > 0 ? 'ยอดส่งต่องวดที่ตกลงกัน' : 'ค่างวด') + '</div><div class="v">' + esc(c.plan) + '</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.no + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
+    '<div class="stat" style="grid-column:1/-1"><div class="l">' + (c.seg ? 'กำหนดชำระใหม่ครั้งที่ ' + c.seg : c.cur.agreed > 0 ? 'ยอดส่งต่องวดที่ตกลงกัน' : 'ค่างวด') + '</div><div class="v">' + esc(c.plan) + '</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.no + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
     (l.note ? '<p class="note" style="margin:12px 0 0">' + esc(l.note) + '</p>' : '') +
     '<div class="actions"><button class="btn primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระเงิน' : k.verb) + '</button><button class="btn" type="button" data-act="summary" data-id="' + esc(l.id) + '">คัดลอกสรุปยอด</button>' +
     (l.mine ? '<button class="btn" type="button" data-act="plan-open" data-id="' + esc(l.id) + '">กำหนดชำระใหม่</button><button class="btn" type="button" data-act="edit-loan" data-id="' + esc(l.id) + '">แก้ไข</button><button class="btn" type="button" data-act="toggle-close" data-id="' + esc(l.id) + '">' + (l.closed ? 'เปิดสัญญาอีกครั้ง' : 'ปิดสัญญา') + '</button><button class="btn ghost danger" type="button" data-act="del-loan" data-id="' + esc(l.id) + '">ลบสัญญา</button>' : '') + '</div></div>' +
-    linkCard(l) + plansCard(l, c) +
+    schedCard(l, c) +
     '<div class="card"><h2>เอกสารสัญญากู้ยืม</h2><div class="files">' + (files.length ? files.map(f => fileChip(f, l.mine ? 'del-contract' : '', l.id)).join('') : '<span class="empty">ยังไม่มีไฟล์สัญญา</span>') + '</div>' +
     (store.assets && l.mine ? '<div class="actions"><label class="btn sm">+ อัปโหลดสัญญา<input type="file" id="contract-add" data-loan="' + esc(l.id) + '" accept="image/*,application/pdf" multiple hidden></label></div>' : '') + '</div>' +
-    '<div class="card"><h2>ตารางผ่อนชำระ</h2><div class="scroll"><table><thead><tr><th>งวด</th><th>วันครบกำหนด</th><th>ค่างวด</th><th>เงินต้น</th><th>ดอกเบี้ย</th><th>ชำระแล้ว</th><th>สถานะ</th><th>สลิป</th><th></th></tr></thead><tbody>' +
-    c.rows.map(r => (r.seg > 0 && r.no === c.rows.find(x => x.seg === r.seg).no ? '<tr><td colspan="9" style="text-align:left;background:var(--surface2);font-weight:600">กำหนดชำระใหม่ครั้งที่ ' + r.seg + ' · ' + esc(STAGE[c.plans[r.seg - 1].stage] || '') + ' · ' + dfmt(c.plans[r.seg - 1].date) + '</td></tr>' : '') + '<tr' + (r.state === 'void' ? ' style="color:var(--muted)"' : '') + '><td class="num">' + r.no + '</td><td>' + dfmt(r.due) + '</td><td class="num">' + fmt(r.amount) + '</td><td class="num">' + fmt(r.principal) + '</td><td class="num">' + fmt(r.interest) + '</td><td class="num">' + fmt(r.paid) + '</td><td>' + rowPill(r) + '</td><td>' + (c.all.filter(p => p.no === r.no && p.status !== 'rejected').map(p => p.slip ? slipView(p.slip, 'ดูสลิป') : (canEditPay(l, p) ? slipAdd(p.id, 'แนบสลิป') : '')).join(' ') || '<span class="note">-</span>') + '</td><td>' + (r.state === 'paid' || r.state === 'void' ? '' : '<button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระ' : 'ชำระ') + '</button>') + '</td></tr>').join('') + '</tbody></table></div></div>' +
-    '<div class="card"><h2>ประวัติการโอนของสัญญานี้</h2><div class="rows">' + (c.all.length ? c.all.slice().reverse().map(p => payRow(p, false)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>') + '</div></div>';
+    '<div class="card"><h2>ประวัติการโอนของสัญญานี้</h2><div class="rows">' + (c.all.length ? c.all.slice().reverse().map(p => payRow(p, false)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>') + '</div></div>' +
+    plansCard(l, c) + oldSchedCards(l, c) + linkCard(l);
 }
 
+function schedRow(l, c, r) {
+  const slips = c.all.filter(p => p.no === r.no && p.status !== 'rejected').map(p => p.slip ? slipView(p.slip, 'ดูสลิป') : (canEditPay(l, p) ? slipAdd(p.id, 'แนบสลิป') : '')).join('');
+  const open = r.state !== 'paid' && r.state !== 'void';
+  return '<div class="srow' + (r.state === 'void' ? ' void' : '') + '"><span class="sno num" aria-label="งวดที่ ' + r.no + '">' + r.no + '</span><div class="grow"><div class="t1">' + dfmt(r.due) + ' ' + rowPill(r) + '</div>' +
+    '<div class="t2">เงินต้น ' + fmt(r.principal) + ' · ดอกเบี้ย ' + fmt(r.interest) + (r.paid > 0 ? ' · ชำระแล้ว ' + fmt(r.paid) : '') + '</div>' + (slips ? '<div class="sact">' + slips + '</div>' : '') + '</div>' +
+    '<div class="send"><span class="amt num">' + fmt(r.amount) + '</span>' + (open ? '<button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระ' : 'ชำระ') + '</button>' : '') + '</div></div>';
+}
+function schedCard(l, c) {
+  const paid = c.curRows.filter(r => r.state === 'paid').length, p = c.seg ? c.plans[c.seg - 1] : null;
+  return '<div class="card"><h2>ตารางผ่อนชำระ' + (c.seg ? 'ตามกำหนดชำระใหม่' : '') + '</h2>' +
+    (p ? '<p class="note" style="margin:-4px 0 8px">กำหนดชำระใหม่ครั้งที่ ' + c.seg + ' · ' + esc(STAGE[p.stage] || '') + ' · ทำข้อตกลง ' + dfmt(p.date) + '</p>' : '') +
+    '<div class="sbar"><span>' + esc(c.plan) + '</span><span class="pill ' + (paid === c.curRows.length ? 'good' : '') + '">ชำระแล้ว ' + paid + ' จาก ' + c.curRows.length + ' งวด</span></div>' +
+    '<div class="srows">' + c.curRows.map(r => schedRow(l, c, r)).join('') + '</div></div>';
+}
+function oldSchedCards(l, c) {
+  let out = '';
+  for (let k = c.seg - 1; k >= 0; k--) {
+    const rows = c.rows.filter(r => r.seg === k), paid = rows.filter(r => r.state === 'paid').length, title = k === 0 ? 'ตารางตามสัญญาเดิม' : 'ตารางตามกำหนดชำระใหม่ครั้งที่ ' + k;
+    out += '<details class="card old"><summary><span class="grow"><b>' + title + '</b> <span class="pill">ไม่ใช้แล้ว</span><br><span class="note">ชำระแล้ว ' + paid + ' งวด · ยกเลิก ' + (rows.length - paid) + ' งวด · แตะเพื่อดู</span></span></summary><div class="srows">' + rows.map(r => schedRow(l, c, r)).join('') + '</div></details>';
+  }
+  return out;
+}
 function plansCard(l, c) {
   if (!c.seg) return '';
   return '<div class="card"><h2>กำหนดชำระใหม่ (ปรับโครงสร้างหนี้)</h2><div class="rows">' + c.plans.map((p, k) => {
