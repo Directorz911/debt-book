@@ -586,7 +586,7 @@ const mapLoan = r => { const d = r.data || {}, mine = r.user_id === user.id;
 const mapPay = r => ({...r.data, id: r.id, creatorId: r.user_id, status: r.status || 'confirmed'});
 const roleOf = l => !l.counterpartyId ? 'solo' : l.kind === 'lend' ? 'creditor' : 'debtor';
 const isOk = p => p.status !== 'pending' && p.status !== 'rejected';
-const canEditPay = (l, p) => roleOf(l) !== 'debtor' || (p.creatorId === user.id && p.status === 'pending');
+const canEditPay = (l, p) => p.creatorId === user.id && (roleOf(l) !== 'debtor' || p.status === 'pending');
 async function put(name, obj) {
   const o = plain(obj), body = {}; for (const k in o) if (!EXTRA.includes(k)) body[k] = o[k];
   const row = {id: o.id, data: body, updated_at: new Date().toISOString()};
@@ -597,6 +597,10 @@ async function put(name, obj) {
   const item = name === 'loans' ? {...(i >= 0 ? data.loans[i] : {ownerId: user.id, counterpartyId: null, inviteCode: null, autoConfirm: false, payeeName: '', mine: true}), ...body, id: o.id} : {...body, id: o.id, creatorId: row.user_id, status: row.status};
   if (i >= 0) data[name][i] = item; else data[name].push(item);
   render();
+}
+async function setPayStatus(id, status) {
+  const {error} = await sb.from('debtbook_payments').update({status, updated_at: new Date().toISOString()}).eq('id', id); if (error) throw error;
+  const p = data.payments.find(x => x.id === id); if (p) p.status = status; render();
 }
 async function patchLoan(id, cols) {
   const {error} = await sb.from('debtbook_loans').update(cols).eq('id', id); if (error) throw error;
@@ -830,6 +834,7 @@ function payRow(p, withLoan) {
     '<div class="t2">โอน ' + dfmt(p.date) + (p.dueDate ? ' · ครบกำหนด ' + dfmt(p.dueDate) : '') + ' · ' + esc(p.method || '') + '<br>เงินต้น ' + fmt(p.principal) + ' · ดอกเบี้ย ' + fmt(p.interest) + (p.note ? ' · ' + esc(p.note) : '') + '</div></div>' +
     '<div style="display:grid;gap:4px;justify-items:end"><span class="amt num ' + (isOk(p) ? k.cls : '') + '"' + (isOk(p) ? '' : ' style="color:var(--muted)"') + '>' + (l.kind === 'lend' ? '+' : '−') + fmt(p.amount) + '</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
     (p.status === 'pending' && role === 'creditor' ? '<button class="btn sm primary" type="button" data-act="confirm-pay" data-id="' + esc(p.id) + '">ยืนยันรับเงิน</button><button class="btn sm" type="button" data-act="reject-pay" data-id="' + esc(p.id) + '">ไม่ผ่าน</button>' : '') +
+    (p.status === 'rejected' && role === 'creditor' && p.creatorId !== user.id ? '<button class="btn sm" type="button" data-act="confirm-pay" data-id="' + esc(p.id) + '">เปลี่ยนเป็นยืนยันรับเงิน</button>' : '') +
     (p.auto && p.status === 'confirmed' && role === 'creditor' ? '<button class="btn sm ghost danger" type="button" data-act="reject-pay" data-id="' + esc(p.id) + '">เงินไม่เข้า ยกเลิกรายการ</button>' : '') +
     (p.slip ? slipView(p.slip, 'ดูสลิป') + (edit ? slipAdd(p.id, 'เปลี่ยนสลิป') : '') : (edit ? slipAdd(p.id, 'แนบสลิป') : '')) +
     (edit ? '<button class="btn sm ghost danger" type="button" data-act="del-pay" data-id="' + esc(p.id) + '" aria-label="ลบรายการชำระนี้">ลบ</button>' : '') + '</span></div></div>';
@@ -1391,7 +1396,7 @@ document.addEventListener('click', async e => {
     else if (a === 'del-loan') { if (guardDemo()) return; const l = loanById(id), pays = paymentsOf(id); if (!l || !l.mine) return;
       ask('ลบสัญญานี้', 'ลบสัญญาของ ' + l.name + ' พร้อมรายการโอน ' + pays.length + ' รายการ และไฟล์แนบ' + (l.counterpartyId ? ' สัญญานี้จะหายจากบัญชีของคู่สัญญาด้วย' : '') + ' ลบแล้วกู้คืนไม่ได้', 'ลบสัญญา', async () => {
         for (const p of pays) await removeAsset(p.slip); for (const f of l.files || []) await removeAsset(f); await del('loans', id); data.payments = data.payments.filter(p => p.loanId !== id); go('contracts'); toast('ลบสัญญาแล้ว'); }); }
-    else if (a === 'confirm-pay' || a === 'reject-pay') { const p = data.payments.find(x => x.id === id); if (!p) return; await put('payments', {...p, status: a === 'confirm-pay' ? 'confirmed' : 'rejected'}); toast(a === 'confirm-pay' ? 'ยืนยันรับเงินแล้ว ตัดยอดให้แล้ว' : 'ทำเครื่องหมายว่าไม่ผ่านแล้ว'); }
+    else if (a === 'confirm-pay' || a === 'reject-pay') { const p = data.payments.find(x => x.id === id); if (!p) return; await setPayStatus(id, a === 'confirm-pay' ? 'confirmed' : 'rejected'); toast(a === 'confirm-pay' ? 'ยืนยันรับเงินแล้ว ตัดยอดให้แล้ว' : 'ทำเครื่องหมายว่าไม่ผ่านแล้ว'); }
     else if (a === 'join-open') openJoin('');
     else if (a === 'invite-open') openInvite();
     else if (a === 'auto-on' || a === 'auto-off') { const l = loanById(id), on = a === 'auto-on', payee = ($('auto-payee') ? $('auto-payee').value : '').trim(); if (!l) return;

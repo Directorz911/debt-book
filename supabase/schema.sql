@@ -246,3 +246,25 @@ end $$;
 
 revoke execute on function public.debtbook_set_auto(text, boolean, text), public.debtbook_auto_confirm(text) from public, anon;
 grant execute on function public.debtbook_set_auto(text, boolean, text), public.debtbook_auto_confirm(text) to authenticated;
+
+-- ============================================================
+-- ส่วนที่ 5: รายการชำระและสลิปเป็นหลักฐานของคนที่บันทึก
+-- อีกฝ่ายเปลี่ยนได้แค่สถานะ (ยืนยัน/ไม่ผ่าน) แก้เนื้อหา เปลี่ยนสลิป หรือลบไม่ได้
+-- ============================================================
+create or replace function public.debtbook_guard_payment() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is not null and auth.uid() is distinct from old.user_id
+     and (new.data is distinct from old.data or new.slip_ref is distinct from old.slip_ref or new.slip_hash is distinct from old.slip_hash
+          or new.user_id is distinct from old.user_id or new.loan_id is distinct from old.loan_id) then
+    raise exception 'only the person who recorded this payment can change its details';
+  end if;
+  return new;
+end $$;
+drop trigger if exists debtbook_guard_payment on public.debtbook_payments;
+create trigger debtbook_guard_payment before update on public.debtbook_payments
+  for each row execute function public.debtbook_guard_payment();
+
+drop policy if exists "debtbook payments delete" on public.debtbook_payments;
+create policy "debtbook payments delete" on public.debtbook_payments for delete to authenticated
+  using (user_id = (select auth.uid()) and (public.debtbook_my_role(loan_id) in ('solo', 'creditor') or status = 'pending'));
