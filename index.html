@@ -285,6 +285,7 @@ textarea.field{min-height:64px;resize:vertical}
     <label class="f">ดอกเบี้ยต่อปี (%)<input class="field num" id="loan-rate" inputmode="decimal" autocomplete="off" value="0"></label>
     <label class="f">วิธีคิดดอกเบี้ย<select class="field" id="loan-mode"><option value="reducing">ลดต้นลดดอก</option><option value="flat">ดอกเบี้ยคงที่</option><option value="interest">จ่ายดอกรายงวด คืนต้นงวดสุดท้าย</option><option value="none">ไม่มีดอกเบี้ย</option></select></label>
     <label class="f">จำนวนงวด (รายเดือน)<input class="field num" id="loan-term" inputmode="numeric" autocomplete="off" value="12"></label>
+    <label class="f" style="grid-column:1/-1">ยอดส่งต่องวดที่ตกลงกันไว้ปัจจุบัน (บาท) เว้นว่างได้ ระบบจะคำนวณค่างวดให้เอง<input class="field num" id="loan-agreed" inputmode="decimal" autocomplete="off" placeholder="เช่น 1800"></label>
     <label class="f">วันที่ทำสัญญา<span class="thdate" data-date="loan-start"></span><input id="loan-start" type="hidden"></label>
     <label class="f">วันครบกำหนดงวดแรก<span class="thdate" data-date="loan-first"></span><input id="loan-first" type="hidden"></label>
   </div>
@@ -396,6 +397,7 @@ document.querySelectorAll('.thdate').forEach(box => {
 function schedule(loan) {
   const n = Math.max(1, Math.round(loan.term) || 1), P = Number(loan.principal) || 0;
   const r = loan.mode === 'none' ? 0 : (Number(loan.rate) || 0) / 100 / 12;
+  const agreed = Number(loan.agreed) > 0 ? Number(loan.agreed) : 0;
   const rows = []; let bal = P;
   const pmt = loan.mode === 'reducing' && r > 0 ? P * r / (1 - Math.pow(1 + r, -n)) : 0;
   for (let i = 1; i <= n; i++) {
@@ -404,9 +406,11 @@ function schedule(loan) {
     else if (loan.mode === 'flat') { interest = r2(P * r); principal = r2(P / n); }
     else if (loan.mode === 'interest') { interest = r2(P * r); principal = 0; }
     else { interest = 0; principal = r2(P / n); }
+    if (agreed) principal = Math.max(0, r2(Math.min(bal, agreed - interest)));   // ยอดส่งที่ตกลงกัน: ตัดดอกก่อน ที่เหลือตัดต้น
     if (i === n) principal = r2(bal);
     bal = r2(bal - principal);
     rows.push({no: i, due: addMonths(loan.firstDue, i - 1), principal, interest, amount: r2(principal + interest)});
+    if (agreed && bal <= 0.009) break;
   }
   return rows;
 }
@@ -737,7 +741,7 @@ function renderDetail(l) {
     '<div style="margin-top:14px"><div class="note">เงินต้นคงเหลือ</div><div class="dbig num">' + fmt(c.outstanding) + '</div><div class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '" style="margin-top:8px"><i style="width:' + c.pct + '%"></i></div><div class="meta" style="margin-top:4px"><span>คืนเงินต้นแล้ว ' + fmt(c.paidP) + ' (' + c.pct + '%)</span><span>จากเงินต้น ' + fmt(l.principal) + '</span></div></div>' +
     '<div class="stats"><div class="stat"><div class="l">ดอกเบี้ย</div><div class="v">' + (l.mode === 'none' ? 'ไม่มี' : esc(String(l.rate)) + '% ต่อปี · ' + MODE[l.mode]) + '</div></div>' +
     '<div class="stat"><div class="l">ดอกเบี้ยชำระแล้ว</div><div class="v num">' + fmt(c.paidI) + '</div></div><div class="stat"><div class="l">ดอกเบี้ยคงเหลือตามสัญญา</div><div class="v num">' + fmt(c.intLeft) + '</div></div>' +
-    '<div class="stat"><div class="l">ค่างวด</div><div class="v num">' + fmt(c.rows[0].amount) + ' × ' + c.rows.length + ' งวด</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.no + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
+    '<div class="stat"><div class="l">' + (l.agreed > 0 ? 'ยอดส่งต่องวดที่ตกลงกัน' : 'ค่างวด') + '</div><div class="v num">' + fmt(c.rows[0].amount) + ' × ' + c.rows.length + ' งวด</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.no + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
     (l.note ? '<p class="note" style="margin:12px 0 0">' + esc(l.note) + '</p>' : '') +
     '<div class="actions"><button class="btn primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระเงิน' : k.verb) + '</button><button class="btn" type="button" data-act="summary" data-id="' + esc(l.id) + '">คัดลอกสรุปยอด</button>' +
     (l.mine ? '<button class="btn" type="button" data-act="edit-loan" data-id="' + esc(l.id) + '">แก้ไข</button><button class="btn" type="button" data-act="toggle-close" data-id="' + esc(l.id) + '">' + (l.closed ? 'เปิดสัญญาอีกครั้ง' : 'ปิดสัญญา') + '</button><button class="btn ghost danger" type="button" data-act="del-loan" data-id="' + esc(l.id) + '">ลบสัญญา</button>' : '') + '</div></div>' +
@@ -807,7 +811,7 @@ function openLoanForm(l) {
   $('loan-owner').value = l ? l.ownerName || '' : savedName || myUname || '';
   $('loan-kind-lend').disabled = $('loan-kind-borrow').disabled = !!(l && l.counterpartyId);
   $('loan-principal').value = l ? l.principal : ''; $('loan-rate').value = l ? l.rate : '0';
-  $('loan-mode').value = l ? l.mode : 'reducing'; $('loan-term').value = l ? l.term : '12';
+  $('loan-mode').value = l ? l.mode : 'reducing'; $('loan-term').value = l ? l.term : '12'; $('loan-agreed').value = l && l.agreed > 0 ? l.agreed : '';
   setDate('loan-start', l ? l.startDate : t); setDate('loan-first', l ? l.firstDue : addMonths(t, 1));
   $('loan-note').value = l ? l.note || '' : ''; $('loan-files').value = ''; $('loan-err').textContent = '';
   lastRead = null; $('loan-ai').textContent = ''; document.querySelectorAll('#loan-form [data-touched]').forEach(el => delete el.dataset.touched);
@@ -841,6 +845,7 @@ function applyRead() {
   fill('loan-name', lend ? r.borrower_name : r.lender_name, 'ชื่อคู่สัญญา');
   fill('loan-owner', lend ? r.lender_name : r.borrower_name, 'ชื่อของคุณ');
   if (Number(r.principal) > 0) fill('loan-principal', Number(r.principal), 'เงินต้น');
+  if (Number(r.installment_amount) > 0) fill('loan-agreed', Number(r.installment_amount), 'ยอดส่งต่องวด');
   if (Number(r.interest_rate) > 0) fill('loan-rate', r2(Number(r.interest_rate) * (r.interest_period === 'month' ? 12 : 1)), 'ดอกเบี้ย');
   if (/^\d{4}-\d{2}-\d{2}$/.test(r.contract_date || '')) {
     if (!$('loan-start').dataset.touched) { setDate('loan-start', r.contract_date); filled.push('วันที่ทำสัญญา'); }
@@ -853,13 +858,14 @@ function applyRead() {
 }
 function readLoanForm() {
   return {kind: $('loan-kind-borrow').checked ? 'borrow' : 'lend', name: $('loan-name').value.trim(), phone: $('loan-phone').value.trim(), ownerName: $('loan-owner').value.trim(), principal: r2(num($('loan-principal').value)), rate: num($('loan-rate').value),
-    mode: $('loan-mode').value, term: Math.max(1, Math.round(num($('loan-term').value)) || 1), startDate: $('loan-start').value, firstDue: $('loan-first').value, note: $('loan-note').value.trim()};
+    mode: $('loan-mode').value, agreed: r2(num($('loan-agreed').value)), term: Math.max(1, Math.round(num($('loan-term').value)) || 1), startDate: $('loan-start').value, firstDue: $('loan-first').value, note: $('loan-note').value.trim()};
 }
 function loanPreview() {
   const f = readLoanForm(), box = $('loan-preview');
   if (!(f.principal > 0) || !f.firstDue) { box.innerHTML = '<span class="note">กรอกเงินต้นและวันครบกำหนดงวดแรก เพื่อดูค่างวดโดยประมาณ</span>'; return; }
   const rows = schedule(f), totalI = rows.reduce((a, r) => a + r.interest, 0);
-  box.innerHTML = '<span>' + (f.mode === 'interest' && rows.length > 1 ? 'จ่ายดอกเบี้ย' : 'ค่างวด') + ' <b class="num">' + fmt(rows[0].amount) + '</b> ต่อเดือน × ' + rows.length + ' งวด' + (f.mode === 'interest' && rows.length > 1 ? ' งวดสุดท้ายคืนเงินต้นด้วย รวม <b class="num">' + fmt(rows[rows.length - 1].amount) + '</b>' : '') + '</span><span>ดอกเบี้ยรวม <b class="num">' + fmt(totalI) + '</b> · ยอดชำระทั้งหมด <b class="num">' + fmt(f.principal + totalI) + '</b></span><span class="note">งวดสุดท้ายครบกำหนด ' + dfmt(rows[rows.length - 1].due) + '</span>' +
+  box.innerHTML = '<span>' + (f.agreed > 0 ? 'ส่งตามที่ตกลง' : f.mode === 'interest' && rows.length > 1 ? 'จ่ายดอกเบี้ย' : 'ค่างวด') + ' <b class="num">' + fmt(rows[0].amount) + '</b> ต่อเดือน × ' + rows.length + ' งวด' + (rows.length > 1 && Math.abs(rows[rows.length - 1].amount - rows[0].amount) > 1 ? ' งวดสุดท้ายปิดยอดที่เหลือ <b class="num">' + fmt(rows[rows.length - 1].amount) + '</b>' : '') + '</span><span>ดอกเบี้ยรวม <b class="num">' + fmt(totalI) + '</b> · ยอดชำระทั้งหมด <b class="num">' + fmt(f.principal + totalI) + '</b></span><span class="note">งวดสุดท้ายครบกำหนด ' + dfmt(rows[rows.length - 1].due) + '</span>' +
+    (f.agreed > 0 && rows.length > 1 && rows[0].principal <= 0 && f.mode !== 'interest' ? '<span class="w">ยอดส่งนี้ไม่เกินดอกเบี้ยต่องวด เงินต้นจะไม่ลดจนถึงงวดสุดท้าย</span>' : '') +
     (f.mode !== 'none' && f.rate > 15 ? '<span class="w">ดอกเบี้ยเกิน 15% ต่อปี สูงกว่าเพดานที่กฎหมายกำหนดสำหรับการกู้ยืมระหว่างบุคคล (ป.พ.พ. มาตรา 654) ควรตรวจสอบก่อนทำสัญญา</span>' : '');
 }
 $('loan-form').addEventListener('input', e => { if (e.isTrusted && e.target.id && e.target.type !== 'file' && e.target.type !== 'radio') e.target.dataset.touched = '1'; loanPreview(); });

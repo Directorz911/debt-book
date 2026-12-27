@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const PROMPT = `นี่คือรูปถ่ายหนังสือสัญญากู้ยืมเงินภาษาไทย ซึ่งมักกรอกด้วยลายมือ อ่านแล้วตอบเป็น JSON อย่างเดียว ไม่มีข้อความอื่น ตามรูปแบบนี้
-{"contract_date":"YYYY-MM-DD หรือ null","lender_name":"ชื่อผู้ให้กู้ (เจ้าของเงิน) หรือ null","borrower_name":"ชื่อผู้กู้ หรือ null","principal":ตัวเลขจำนวนเงินกู้เป็นบาท หรือ null,"interest_rate":ตัวเลขร้อยละ หรือ null,"interest_period":"month หรือ year หรือ null","collateral":"หลักประกันแบบสั้น ๆ หรือ null","unsure":["ชื่อช่องที่อ่านไม่ชัด"]}
+{"contract_date":"YYYY-MM-DD หรือ null","lender_name":"ชื่อผู้ให้กู้ (เจ้าของเงิน) หรือ null","borrower_name":"ชื่อผู้กู้ หรือ null","principal":ตัวเลขจำนวนเงินกู้เป็นบาท หรือ null,"interest_rate":ตัวเลขร้อยละ หรือ null,"interest_period":"month หรือ year หรือ null","installment_amount":ตัวเลขยอดที่ตกลงส่งต่องวดหรือต่อเดือนเป็นบาท (เช่น เดือนละ 1800) หรือ null,"collateral":"หลักประกันแบบสั้น ๆ หรือ null","unsure":["ชื่อช่องที่อ่านไม่ชัด"]}
 กติกา: วันที่ในเอกสารไทยเป็น พ.ศ. ให้แปลงเป็น ค.ศ. โดยลบ 543 ก่อนใส่ใน contract_date. ชื่อให้คงคำนำหน้าตามเอกสาร. ถ้าช่องไหนอ่านไม่ออกให้ใส่ null อย่าเดา และถ้าไม่มั่นใจให้ใส่ชื่อช่องนั้นใน unsure. ถ้ารูปนี้ไม่ใช่สัญญากู้ยืม ให้ทุกช่องเป็น null.`;
 
 Deno.serve(async (req: Request) => {
