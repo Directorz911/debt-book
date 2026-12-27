@@ -71,7 +71,7 @@ main{padding:8px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
 <div class="auth" id="auth" hidden><form class="card auth-card" id="auth-form" novalidate>
   <div class="brand"><div class="logo" aria-hidden="true">฿</div><h1>สมุดเจ้าหนี้ ลูกหนี้</h1></div>
   <p class="note" id="auth-msg" style="margin:0">เข้าสู่ระบบเพื่อดูข้อมูลของคุณ ข้อมูลของแต่ละบัญชีแยกจากกัน</p>
-  <label class="f" id="auth-email-wrap">อีเมล<input class="field" id="auth-email" type="email" autocomplete="email" required></label>
+  <label class="f" id="auth-email-wrap">อีเมล หรือชื่อผู้ใช้ (username)<input class="field" id="auth-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
   <label class="f" id="auth-pass-wrap">รหัสผ่าน (อย่างน้อย 6 ตัว)<input class="field" id="auth-pass" type="password" autocomplete="current-password" required></label>
   <div class="err" id="auth-err" role="alert"></div>
   <div class="dlg-foot" id="auth-actions"><button class="btn" type="button" id="auth-signup">สมัครสมาชิก</button><button class="btn primary" type="submit" id="auth-login">เข้าสู่ระบบ</button></div>
@@ -225,7 +225,10 @@ tr:last-child td{border-bottom:0}
         <p class="note" style="margin:0 0 12px">ดาวน์โหลดเก็บไว้เปิดใน Excel หรือ Google Sheets หรือเก็บเป็นไฟล์สำรอง</p>
         <div class="actions" style="margin-top:0"><button class="btn" data-act="csv" type="button">ประวัติการโอน (.csv)</button><button class="btn" data-act="csv-loans" type="button">สรุปสัญญา (.csv)</button><button class="btn" data-act="json" type="button">สำรองทั้งหมด (.json)</button></div>
       </div>
-      <div class="card"><h2>บัญชี</h2><p class="note" id="more-user" style="margin:0 0 12px"></p><button class="btn" data-act="logout" type="button">ออกจากระบบ</button></div>
+      <div class="card"><h2>บัญชี</h2><p class="note" id="more-user" style="margin:0 0 12px"></p>
+        <label class="f" style="max-width:340px">ชื่อผู้ใช้สำหรับเข้าสู่ระบบ (username)<input class="field" id="uname" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="เช่น somchai_99"></label>
+        <div class="err" id="uname-err" role="alert"></div>
+        <div class="actions" style="margin-top:6px"><button class="btn" data-act="save-uname" type="button">บันทึกชื่อผู้ใช้</button><button class="btn" data-act="logout" type="button">ออกจากระบบ</button></div></div>
       <div class="card"><h2>ข้อมูลเก็บไว้ที่ไหน</h2><p class="note" id="more-storage" style="margin:0"></p></div>
       <div class="card"><h2>วิธีคิดดอกเบี้ยในแอพนี้</h2>
         <p class="note" style="margin:0"><b>ลดต้นลดดอก</b> คิดดอกเบี้ยรายเดือนจากเงินต้นที่เหลือ ค่างวดเท่ากันทุกงวด · <b>ดอกเบี้ยคงที่</b> คิดจากเงินต้นเต็มจำนวนตลอดสัญญา แล้วหารเท่ากันทุกงวด · <b>ไม่มีดอกเบี้ย</b> แบ่งเงินต้นเท่ากันทุกงวด<br>ทุกครั้งที่บันทึกการชำระ ระบบตัดดอกเบี้ยของงวดนั้นก่อน ส่วนที่เหลือจึงตัดเงินต้น และคุณแก้ตัวเลขเองได้</p>
@@ -425,6 +428,7 @@ async function loadAll() {
   if (a.error || b.error) { store.mode = 'error'; store.slow = true; render(); return; }
   data.loans = a.data.map(r => ({...r.data, id: r.id})); data.payments = b.data.map(r => ({...r.data, id: r.id}));
   store.ready = store.confirmed = true; store.slow = false; render();
+  loadUname().catch(() => {});
 }
 function showAuth(kind) {
   $('app').hidden = true; $('auth').hidden = false; const cfg = kind === 'config';
@@ -445,15 +449,38 @@ async function initStore() {
   if (d && d.session) setUser(d.session.user); else if (!user) showAuth('login');
 }
 async function authSubmit(signup) {
-  const email = $('auth-email').value.trim(), password = $('auth-pass').value, err = $('auth-err');
-  if (!email || password.length < 6) { err.textContent = 'กรอกอีเมล และรหัสผ่านอย่างน้อย 6 ตัว'; return; }
+  const ident = $('auth-email').value.trim(), password = $('auth-pass').value, err = $('auth-err');
+  if (!ident || password.length < 6) { err.textContent = 'กรอกอีเมลหรือชื่อผู้ใช้ และรหัสผ่านอย่างน้อย 6 ตัว'; return; }
+  if (signup && !ident.includes('@')) { err.textContent = 'สมัครสมาชิกต้องใช้อีเมล ตั้งชื่อผู้ใช้ได้หลังเข้าสู่ระบบ ที่เมนูสำรองข้อมูล'; return; }
   err.textContent = ''; $('auth-login').disabled = $('auth-signup').disabled = true;
   try {
-    const res = signup ? await sb.auth.signUp({email, password, options: {emailRedirectTo: location.origin + location.pathname}}) : await sb.auth.signInWithPassword({email, password});
-    if (res.error) err.textContent = signup ? 'สมัครไม่สำเร็จ: ' + res.error.message : 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
-    else if (signup && !res.data.session) $('auth-msg').textContent = 'ส่งอีเมลยืนยันไปที่ ' + email + ' แล้ว กดลิงก์ในอีเมล แล้วกลับมาเข้าสู่ระบบ';
+    let email = ident, bad = false;
+    if (!ident.includes('@')) { const r = await sb.rpc('email_for_username', {u: ident}); if (r.error) throw r.error; if (r.data) email = r.data; else bad = true; }
+    if (bad) err.textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+    else {
+      const res = signup ? await sb.auth.signUp({email, password, options: {emailRedirectTo: location.origin + location.pathname}}) : await sb.auth.signInWithPassword({email, password});
+      if (res.error) err.textContent = signup ? 'สมัครไม่สำเร็จ: ' + res.error.message : 'อีเมล ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง';
+      else if (signup && !res.data.session) $('auth-msg').textContent = 'ส่งอีเมลยืนยันไปที่ ' + email + ' แล้ว กดลิงก์ในอีเมล แล้วกลับมาเข้าสู่ระบบ';
+    }
   } catch (e) { err.textContent = 'เชื่อมต่อไม่ได้ ลองอีกครั้ง'; }
   $('auth-login').disabled = $('auth-signup').disabled = false;
+}
+let myUname = null;
+async function loadUname() {
+  const r = await sb.from('usernames').select('username').eq('user_id', user.id).maybeSingle();
+  myUname = r.data ? r.data.username : null;
+  if (document.activeElement !== $('uname')) $('uname').value = myUname || '';
+}
+async function saveUname() {
+  const u = $('uname').value.trim().toLowerCase(), e = $('uname-err'); e.textContent = '';
+  if (!/^[a-z0-9][a-z0-9_.-]{2,29}$/.test(u)) { e.textContent = 'ใช้ได้เฉพาะ a-z ตัวเลข . _ - ยาว 3 ถึง 30 ตัว และขึ้นต้นด้วยตัวอักษรหรือตัวเลข'; return; }
+  if (u === myUname) { toast('ใช้ชื่อผู้ใช้นี้อยู่แล้ว'); return; }
+  const t = await sb.rpc('username_taken', {u}); if (t.error) throw t.error;
+  if (t.data) { e.textContent = 'ชื่อนี้มีคนใช้แล้ว ลองชื่ออื่น'; return; }
+  if (myUname) { const d = await sb.from('usernames').delete().eq('user_id', user.id); if (d.error) throw d.error; myUname = null; }
+  const ins = await sb.from('usernames').insert({username: u, user_id: user.id, email: user.email});
+  if (ins.error) { e.textContent = 'บันทึกชื่อผู้ใช้ไม่ได้ ลองอีกครั้ง'; return; }
+  myUname = u; $('uname').value = u; toast('บันทึกชื่อผู้ใช้แล้ว ใช้เข้าสู่ระบบได้เลย');
 }
 $('auth-form').addEventListener('submit', e => { e.preventDefault(); authSubmit(false); });
 $('auth-signup').addEventListener('click', () => authSubmit(true));
@@ -734,6 +761,7 @@ document.addEventListener('click', async e => {
     if (a === 'nav') go(el.dataset.view);
     else if (a === 'close-dlg') el.closest('dialog').close();
     else if (a === 'new-loan') openLoanForm(null);
+    else if (a === 'save-uname') await saveUname();
     else if (a === 'logout') ask('ออกจากระบบ', 'ออกจากระบบบนเครื่องนี้ ข้อมูลยังอยู่ครบในบัญชีของคุณ', 'ออกจากระบบ', async () => { await sb.auth.signOut(); });
     else if (a === 'open-loan') go('contracts', id);
     else if (a === 'back') go('contracts');
