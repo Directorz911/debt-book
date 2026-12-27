@@ -284,7 +284,7 @@ textarea.field{min-height:64px;resize:vertical}
     <label class="f">เงินต้น (บาท)<input class="field num" id="loan-principal" inputmode="decimal" autocomplete="off" required></label>
     <label class="f">ดอกเบี้ยต่อปี (%)<input class="field num" id="loan-rate" inputmode="decimal" autocomplete="off" value="0"></label>
     <label class="f">วิธีคิดดอกเบี้ย<select class="field" id="loan-mode"><option value="reducing">ลดต้นลดดอก</option><option value="flat">ดอกเบี้ยคงที่</option><option value="interest">จ่ายดอกรายงวด คืนต้นงวดสุดท้าย</option><option value="none">ไม่มีดอกเบี้ย</option></select></label>
-    <label class="f">จำนวนงวด (รายเดือน)<input class="field num" id="loan-term" inputmode="numeric" autocomplete="off" value="12"></label>
+    <label class="f"><span id="loan-term-label">จำนวนงวด (รายเดือน)</span><input class="field num" id="loan-term" inputmode="numeric" autocomplete="off" value="12"></label>
     <label class="f" style="grid-column:1/-1">ยอดส่งต่องวดที่ตกลงกันไว้ปัจจุบัน (บาท) เว้นว่างได้ ระบบจะคำนวณค่างวดให้เอง<input class="field num" id="loan-agreed" inputmode="decimal" autocomplete="off" placeholder="เช่น 1800"></label>
     <label class="f">วันที่ทำสัญญา<span class="thdate" data-date="loan-start"></span><input id="loan-start" type="hidden"></label>
     <label class="f">วันครบกำหนดงวดแรก<span class="thdate" data-date="loan-first"></span><input id="loan-first" type="hidden"></label>
@@ -395,9 +395,12 @@ document.querySelectorAll('.thdate').forEach(box => {
 
 /* ---------- loan maths ---------- */
 function schedule(loan) {
-  const n = Math.max(1, Math.round(loan.term) || 1), P = Number(loan.principal) || 0;
+  const P = Number(loan.principal) || 0, term = Math.round(loan.term) >= 1 ? Math.round(loan.term) : 0;
   const r = loan.mode === 'none' ? 0 : (Number(loan.rate) || 0) / 100 / 12;
   const agreed = Number(loan.agreed) > 0 ? Number(loan.agreed) : 0;
+  // มียอดส่งที่ตกลงกัน และยอดนั้นมากกว่าดอกเบี้ยงวดแรก: จำนวนงวดคิดจากยอดส่ง ส่งไปจนหมดหนี้ งวดสุดท้ายคือเศษที่เหลือ
+  const auto = agreed > r2(P * r) + 0.009;
+  const n = auto ? 600 : term || (agreed ? 12 : 1);
   const rows = []; let bal = P;
   const pmt = loan.mode === 'reducing' && r > 0 ? P * r / (1 - Math.pow(1 + r, -n)) : 0;
   for (let i = 1; i <= n; i++) {
@@ -406,13 +409,21 @@ function schedule(loan) {
     else if (loan.mode === 'flat') { interest = r2(P * r); principal = r2(P / n); }
     else if (loan.mode === 'interest') { interest = r2(P * r); principal = 0; }
     else { interest = 0; principal = r2(P / n); }
-    if (agreed) principal = Math.max(0, r2(Math.min(bal, agreed - interest)));   // ยอดส่งที่ตกลงกัน: ตัดดอกก่อน ที่เหลือตัดต้น
+    if (agreed) principal = Math.max(0, r2(Math.min(bal, agreed - interest)));   // ตัดดอกก่อน ที่เหลือตัดต้น
     if (i === n) principal = r2(bal);
     bal = r2(bal - principal);
     rows.push({no: i, due: addMonths(loan.firstDue, i - 1), principal, interest, amount: r2(principal + interest)});
     if (agreed && bal <= 0.009) break;
   }
+  rows.auto = auto;
   return rows;
+}
+// คำอธิบายแผนการส่ง เช่น "ส่งงวดละ ฿3,000.00 จำนวน 14 งวด และงวดสุดท้าย ฿2,000.00 รวม 15 งวด"
+function planText(loan, rows) {
+  const n = rows.length, first = rows[0].amount, last = rows[n - 1].amount, word = Number(loan.agreed) > 0 ? 'ส่งงวดละ ' : loan.mode === 'interest' && n > 1 ? 'จ่ายดอกเบี้ยงวดละ ' : 'ค่างวด ';
+  if (n === 1) return 'ชำระครั้งเดียว ' + fmt(first);
+  if (Math.abs(last - first) <= 1) return word + fmt(first) + ' จำนวน ' + n + ' งวด';
+  return word + fmt(first) + ' จำนวน ' + (n - 1) + ' งวด และงวดสุดท้าย (งวดที่ ' + n + ') ' + fmt(last) + ' รวม ' + n + ' งวด';
 }
 function calc(loan) {
   const rows = schedule(loan), all = paymentsOf(loan.id), pays = all.filter(isOk), t = todayISO();
@@ -729,7 +740,7 @@ function renderContracts() {
     const st = c.status === 'closed' ? '<span class="pill good">ปิดสัญญาแล้ว</span>' : c.status === 'late' ? '<span class="pill crit">ค้าง ' + c.overdue.length + ' งวด</span>' : '<span class="pill">ปกติ</span>';
     return '<button class="card loan" type="button" data-act="open-loan" data-id="' + esc(l.id) + '"><span class="head"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="name">' + esc(l.name) + '</span><br><span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span> ' + st + (l.counterpartyId ? ' <span class="pill">เชื่อมบัญชีแล้ว</span>' : '') + '</span></span>' +
       '<span><span class="note">เงินต้นคงเหลือ</span><br><span class="out-amt num">' + fmt(c.outstanding) + '</span></span><span class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '"><i style="width:' + c.pct + '%"></i></span>' +
-      '<span class="meta"><span>คืนแล้ว ' + c.pct + '% ของ ' + fmt(l.principal) + '</span><span>' + (c.next ? 'งวดถัดไป ' + dfmt(c.next.due) : 'ไม่มีงวดค้าง') + '</span></span></button>';
+      '<span class="note">' + esc(planText(l, c.rows)) + '</span><span class="meta"><span>คืนแล้ว ' + c.pct + '% ของ ' + fmt(l.principal) + '</span><span>' + (c.next ? 'งวดถัดไป ' + dfmt(c.next.due) : 'ไม่มีงวดค้าง') + '</span></span></button>';
   }).join('') : '<div class="empty">' + (loans().length ? 'ไม่พบสัญญาที่ตรงกับการค้นหา' : 'ยังไม่มีสัญญา กด "+ เพิ่มสัญญา" เพื่อเริ่มจด หรือ "ใส่รหัสเชิญ" ถ้าอีกฝ่ายส่งรหัสมาให้') + '</div>';
 }
 
@@ -741,7 +752,7 @@ function renderDetail(l) {
     '<div style="margin-top:14px"><div class="note">เงินต้นคงเหลือ</div><div class="dbig num">' + fmt(c.outstanding) + '</div><div class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '" style="margin-top:8px"><i style="width:' + c.pct + '%"></i></div><div class="meta" style="margin-top:4px"><span>คืนเงินต้นแล้ว ' + fmt(c.paidP) + ' (' + c.pct + '%)</span><span>จากเงินต้น ' + fmt(l.principal) + '</span></div></div>' +
     '<div class="stats"><div class="stat"><div class="l">ดอกเบี้ย</div><div class="v">' + (l.mode === 'none' ? 'ไม่มี' : esc(String(l.rate)) + '% ต่อปี · ' + MODE[l.mode]) + '</div></div>' +
     '<div class="stat"><div class="l">ดอกเบี้ยชำระแล้ว</div><div class="v num">' + fmt(c.paidI) + '</div></div><div class="stat"><div class="l">ดอกเบี้ยคงเหลือตามสัญญา</div><div class="v num">' + fmt(c.intLeft) + '</div></div>' +
-    '<div class="stat"><div class="l">' + (l.agreed > 0 ? 'ยอดส่งต่องวดที่ตกลงกัน' : 'ค่างวด') + '</div><div class="v num">' + fmt(c.rows[0].amount) + ' × ' + c.rows.length + ' งวด</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.no + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
+    '<div class="stat"><div class="l">' + (l.agreed > 0 ? 'ยอดส่งต่องวดที่ตกลงกัน' : 'ค่างวด') + '</div><div class="v">' + esc(planText(l, c.rows)) + '</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.no + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
     (l.note ? '<p class="note" style="margin:12px 0 0">' + esc(l.note) + '</p>' : '') +
     '<div class="actions"><button class="btn primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระเงิน' : k.verb) + '</button><button class="btn" type="button" data-act="summary" data-id="' + esc(l.id) + '">คัดลอกสรุปยอด</button>' +
     (l.mine ? '<button class="btn" type="button" data-act="edit-loan" data-id="' + esc(l.id) + '">แก้ไข</button><button class="btn" type="button" data-act="toggle-close" data-id="' + esc(l.id) + '">' + (l.closed ? 'เปิดสัญญาอีกครั้ง' : 'ปิดสัญญา') + '</button><button class="btn ghost danger" type="button" data-act="del-loan" data-id="' + esc(l.id) + '">ลบสัญญา</button>' : '') + '</div></div>' +
@@ -865,19 +876,23 @@ function readLoanForm() {
   return {kind: $('loan-kind-borrow').checked ? 'borrow' : 'lend', name: $('loan-name').value.trim(), phone: $('loan-phone').value.trim(), ownerName: $('loan-owner').value.trim(), principal: r2(num($('loan-principal').value)), rate: num($('loan-rate').value),
     mode: $('loan-mode').value, agreed: r2(num($('loan-agreed').value)), term: Math.max(1, Math.round(num($('loan-term').value)) || 1), startDate: $('loan-start').value, firstDue: $('loan-first').value, note: $('loan-note').value.trim()};
 }
+function loanFromForm() { const f = readLoanForm(); if (f.principal > 0 && f.firstDue) { const rows = schedule(f); if (rows.auto) f.term = rows.length; } return f; }
 function loanPreview() {
   const f = readLoanForm(), box = $('loan-preview');
+  $('loan-term').disabled = false; $('loan-term-label').textContent = 'จำนวนงวด (รายเดือน)';
   if (!(f.principal > 0) || !f.firstDue) { box.innerHTML = '<span class="note">กรอกเงินต้นและวันครบกำหนดงวดแรก เพื่อดูค่างวดโดยประมาณ</span>'; return; }
   const rows = schedule(f), totalI = rows.reduce((a, r) => a + r.interest, 0);
-  box.innerHTML = '<span>' + (f.agreed > 0 ? 'ส่งตามที่ตกลง' : f.mode === 'interest' && rows.length > 1 ? 'จ่ายดอกเบี้ย' : 'ค่างวด') + ' <b class="num">' + fmt(rows[0].amount) + '</b> ต่อเดือน × ' + rows.length + ' งวด' + (rows.length > 1 && Math.abs(rows[rows.length - 1].amount - rows[0].amount) > 1 ? ' งวดสุดท้ายปิดยอดที่เหลือ <b class="num">' + fmt(rows[rows.length - 1].amount) + '</b>' : '') + '</span><span>ดอกเบี้ยรวม <b class="num">' + fmt(totalI) + '</b> · ยอดชำระทั้งหมด <b class="num">' + fmt(f.principal + totalI) + '</b></span><span class="note">งวดสุดท้ายครบกำหนด ' + dfmt(rows[rows.length - 1].due) + '</span>' +
-    (f.agreed > 0 && rows.length > 1 && rows[0].principal <= 0 && f.mode !== 'interest' ? '<span class="w">ยอดส่งนี้ไม่เกินดอกเบี้ยต่องวด เงินต้นจะไม่ลดจนถึงงวดสุดท้าย</span>' : '') +
+  const tf = $('loan-term'); tf.disabled = !!rows.auto; if (rows.auto) tf.value = rows.length;
+  $('loan-term-label').textContent = rows.auto ? 'จำนวนงวด (คิดจากยอดส่งต่องวด)' : 'จำนวนงวด (รายเดือน)';
+  box.innerHTML = '<span>' + esc(planText(f, rows)) + '</span><span>ดอกเบี้ยรวม <b class="num">' + fmt(totalI) + '</b> · ยอดชำระทั้งหมด <b class="num">' + fmt(f.principal + totalI) + '</b></span><span class="note">งวดสุดท้ายครบกำหนด ' + dfmt(rows[rows.length - 1].due) + '</span>' +
+    (f.agreed > 0 && !rows.auto && f.mode !== 'interest' ? '<span class="w">ยอดส่งนี้ไม่เกินดอกเบี้ยต่องวด เงินต้นจะไม่ลดจนถึงงวดสุดท้าย</span>' : '') +
     (f.mode !== 'none' && f.rate > 15 ? '<span class="w">ดอกเบี้ยเกิน 15% ต่อปี สูงกว่าเพดานที่กฎหมายกำหนดสำหรับการกู้ยืมระหว่างบุคคล (ป.พ.พ. มาตรา 654) ควรตรวจสอบก่อนทำสัญญา</span>' : '');
 }
 $('loan-form').addEventListener('input', e => { if (e.isTrusted && e.target.id && e.target.type !== 'file' && e.target.type !== 'radio') e.target.dataset.touched = '1'; loanPreview(); });
 $('loan-files').addEventListener('change', () => { if (!editingLoan) readContract(Array.from($('loan-files').files).find(f => /^image\//.test(f.type)) || $('loan-files').files[0]); });
 document.querySelectorAll('input[name="kind"]').forEach(el => el.addEventListener('change', () => { kindLabels(); applyRead(); }));
 $('loan-form').addEventListener('submit', async e => {
-  e.preventDefault(); const f = readLoanForm(), err = $('loan-err'), btn = $('loan-save');
+  e.preventDefault(); const f = loanFromForm(), err = $('loan-err'), btn = $('loan-save');
   if (!f.name) return err.textContent = 'กรอกชื่อคู่สัญญา';
   if (!(f.principal > 0)) return err.textContent = 'กรอกเงินต้นเป็นตัวเลขมากกว่า 0';
   if (f.rate < 0) return err.textContent = 'ดอกเบี้ยต้องไม่ติดลบ';
@@ -953,7 +968,7 @@ async function viewFile(id, name, type) {
 function showText(title, text) { $('text-title').textContent = title; $('text-body').value = text; openDlg('dlg-text'); }
 function summaryText(l) {
   const c = calc(l);
-  return ['สรุปยอด ' + l.name + ' (ณ ' + dfmt(todayISO()) + ')', 'เงินต้นตามสัญญา ' + fmt(l.principal), 'ชำระเงินต้นแล้ว ' + fmt(c.paidP) + ' · ดอกเบี้ยแล้ว ' + fmt(c.paidI), 'เงินต้นคงเหลือ ' + fmt(c.outstanding),
+  return ['สรุปยอด ' + l.name + ' (ณ ' + dfmt(todayISO()) + ')', 'เงินต้นตามสัญญา ' + fmt(l.principal), 'ชำระเงินต้นแล้ว ' + fmt(c.paidP) + ' · ดอกเบี้ยแล้ว ' + fmt(c.paidI), 'เงินต้นคงเหลือ ' + fmt(c.outstanding), 'แผนการส่ง: ' + planText(l, c.rows) + ' (ชำระครบแล้ว ' + c.rows.filter(r => r.state === 'paid').length + ' งวด)',
     c.overdue.length ? 'ค้างชำระ ' + c.overdue.length + ' งวด รวม ' + fmt(c.overdueSum) : '', c.next ? 'งวดถัดไป งวดที่ ' + c.next.no + ' ครบกำหนด ' + dfmt(c.next.due) + ' ยอด ' + fmt(c.next.left) : 'ไม่มีงวดค้างชำระ'].filter(Boolean).join('\n');
 }
 const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && isNaN(Number(s))) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
@@ -1023,8 +1038,8 @@ document.addEventListener('click', async e => {
     else if (a === 'csv') { const rows = [['วันที่โอน', 'คู่สัญญา', 'ประเภท', 'งวดที่', 'วันครบกำหนดงวด', 'จำนวนเงิน', 'เงินต้น', 'ดอกเบี้ย', 'ช่องทาง', 'บันทึก', 'มีสลิป', 'สถานะ']];
       for (const p of payments().slice().sort((x, y) => x.date < y.date ? -1 : 1)) { const l = loanById(p.loanId); if (l) rows.push([p.date, l.name, KIND[l.kind].verb, p.no || '', p.dueDate || '', p.amount, p.principal, p.interest, p.method || '', p.note || '', p.slip ? 'มี' : '', p.status === 'pending' ? 'รอยืนยัน' : p.status === 'rejected' ? 'ไม่ผ่าน' : 'ยืนยันแล้ว']); }
       await saveFile('payment-history.csv', '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')); }
-    else if (a === 'csv-loans') { const rows = [['คู่สัญญา', 'ประเภท', 'เงินต้น', 'ดอกเบี้ยต่อปี (%)', 'วิธีคิดดอกเบี้ย', 'จำนวนงวด', 'วันที่ทำสัญญา', 'เงินต้นคงเหลือ', 'ดอกเบี้ยชำระแล้ว', 'งวดค้างชำระ', 'สถานะ']];
-      for (const l of loans()) { const c = calc(l); rows.push([l.name, KIND[l.kind].label, l.principal, l.rate, MODE[l.mode], l.term, l.startDate, c.outstanding, c.paidI, c.overdue.length, c.status === 'closed' ? 'ปิดแล้ว' : c.status === 'late' ? 'ค้างชำระ' : 'ปกติ']); }
+    else if (a === 'csv-loans') { const rows = [['คู่สัญญา', 'ประเภท', 'เงินต้น', 'ดอกเบี้ยต่อปี (%)', 'วิธีคิดดอกเบี้ย', 'จำนวนงวด', 'แผนการส่ง', 'วันที่ทำสัญญา', 'เงินต้นคงเหลือ', 'ดอกเบี้ยชำระแล้ว', 'งวดค้างชำระ', 'สถานะ']];
+      for (const l of loans()) { const c = calc(l); rows.push([l.name, KIND[l.kind].label, l.principal, l.rate, MODE[l.mode], c.rows.length, planText(l, c.rows), l.startDate, c.outstanding, c.paidI, c.overdue.length, c.status === 'closed' ? 'ปิดแล้ว' : c.status === 'late' ? 'ค้างชำระ' : 'ปกติ']); }
       await saveFile('loan-summary.csv', '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')); }
     else if (a === 'json') await saveFile('debtbook-backup.json', JSON.stringify({exportedAt: new Date().toISOString(), loans: loans(), payments: payments()}, null, 2));
   } catch (ex) { toast(failMsg(ex)); }
