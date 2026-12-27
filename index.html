@@ -67,14 +67,19 @@ main{padding:8px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
 .auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
 .auth-card{width:min(400px,100%);display:grid;gap:14px}
 .auth-card .brand{margin:0 0 4px}
+.banner.ok{background:var(--good-soft);color:var(--good)}
+.err:not(:empty){background:var(--crit-soft);padding:8px 12px;border-radius:10px}
 </style>
 <div class="auth" id="auth" hidden><form class="card auth-card" id="auth-form" novalidate>
   <div class="brand"><div class="logo" aria-hidden="true">฿</div><h1>สมุดเจ้าหนี้ ลูกหนี้</h1></div>
-  <p class="note" id="auth-msg" style="margin:0">เข้าสู่ระบบเพื่อดูข้อมูลของคุณ ข้อมูลของแต่ละบัญชีแยกจากกัน</p>
-  <label class="f" id="auth-email-wrap">อีเมล หรือชื่อผู้ใช้ (username)<input class="field" id="auth-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+  <div class="seg" id="auth-seg" role="group" aria-label="เลือกเข้าสู่ระบบหรือสมัครสมาชิก" style="justify-self:start"><button type="button" data-auth="login" aria-pressed="true">เข้าสู่ระบบ</button><button type="button" data-auth="signup" aria-pressed="false">สมัครสมาชิก</button></div>
+  <p class="note" id="auth-msg" style="margin:0"></p>
+  <div class="banner ok" id="auth-ok" style="margin:0" hidden></div>
+  <label class="f" id="auth-uname-wrap" hidden>ชื่อผู้ใช้ (a-z ตัวเลข . _ - อย่างน้อย 3 ตัว)<input class="field" id="auth-uname" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+  <label class="f" id="auth-email-wrap"><span id="auth-email-label">อีเมล หรือชื่อผู้ใช้</span><input class="field" id="auth-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
   <label class="f" id="auth-pass-wrap">รหัสผ่าน (อย่างน้อย 6 ตัว)<input class="field" id="auth-pass" type="password" autocomplete="current-password" required></label>
   <div class="err" id="auth-err" role="alert"></div>
-  <div class="dlg-foot" id="auth-actions"><button class="btn" type="button" id="auth-signup">สมัครสมาชิก</button><button class="btn primary" type="submit" id="auth-login">เข้าสู่ระบบ</button></div>
+  <button class="btn primary" type="submit" id="auth-submit">เข้าสู่ระบบ</button>
 </form></div>
 <div class="app" id="app" hidden>
   <header class="top">
@@ -150,7 +155,7 @@ main{padding:8px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
         <div class="lbl">ยอดสุทธิ (ลูกหนี้ค้างคุณ หัก คุณค้างเจ้าหนี้)</div>
         <div class="big num" id="ov-net">฿0.00</div>
         <div class="sub" id="ov-net-sub">&nbsp;</div>
-        <div class="hero-actions"><button class="btn" data-act="pay" type="button">บันทึกการชำระ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button></div>
+        <div class="hero-actions"><button class="btn" data-act="pay" type="button">บันทึกการชำระ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button></div>
       </div>
       <div class="duo">
         <div class="card"><div class="side"><div class="lbl">ลูกหนี้ · เงินต้นที่ยังไม่ได้คืน</div><div class="amt num" id="ov-in">฿0.00</div><div class="kv"><span>จำนวนสัญญา</span><b id="ov-in-n">0</b></div><div class="kv"><span>ดอกเบี้ยที่ได้รับแล้ว</span><b class="num" id="ov-in-i">฿0.00</b></div><div class="kv"><span>ดอกเบี้ยที่ยังจะได้รับ</span><b class="num" id="ov-in-ir">฿0.00</b></div></div></div>
@@ -206,6 +211,7 @@ tr:last-child td{border-bottom:0}
         <div class="toolbar">
           <div class="seg" role="group" aria-label="กรองประเภท"><button type="button" data-act="lf" data-v="all" aria-pressed="true">ทั้งหมด</button><button type="button" data-act="lf" data-v="lend" aria-pressed="false">ลูกหนี้</button><button type="button" data-act="lf" data-v="borrow" aria-pressed="false">เจ้าหนี้</button></div>
           <input class="field" id="loan-search" type="search" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อคู่สัญญา">
+          <button class="btn sm" data-act="join-open" type="button">ใส่รหัสเชิญ</button>
         </div>
         <div class="loans" id="loan-list"></div>
       </div>
@@ -269,6 +275,7 @@ textarea.field{min-height:64px;resize:vertical}
   <div class="grid2">
     <label class="f">ชื่อคู่สัญญา<input class="field" id="loan-name" autocomplete="off" required></label>
     <label class="f">เบอร์โทร (ไม่บังคับ)<input class="field" id="loan-phone" inputmode="tel" autocomplete="off"></label>
+    <label class="f" style="grid-column:1/-1">ชื่อของคุณ (คู่สัญญาจะเห็นชื่อนี้เมื่อเชื่อมบัญชี)<input class="field" id="loan-owner" autocomplete="off"></label>
     <label class="f">เงินต้น (บาท)<input class="field num" id="loan-principal" inputmode="decimal" autocomplete="off" required></label>
     <label class="f">ดอกเบี้ยต่อปี (%)<input class="field num" id="loan-rate" inputmode="decimal" autocomplete="off" value="0"></label>
     <label class="f">วิธีคิดดอกเบี้ย<select class="field" id="loan-mode"><option value="reducing">ลดต้นลดดอก</option><option value="flat">ดอกเบี้ยคงที่</option><option value="none">ไม่มีดอกเบี้ย</option></select></label>
@@ -276,7 +283,7 @@ textarea.field{min-height:64px;resize:vertical}
     <label class="f">วันที่ทำสัญญา<input class="field" id="loan-start" type="date" required></label>
     <label class="f">วันครบกำหนดงวดแรก<input class="field" id="loan-first" type="date" required></label>
   </div>
-  <label class="f">บันทึกเพิ่มเติม<textarea class="field" id="loan-note" placeholder="เช่น หลักประกัน ผู้ค้ำ เงื่อนไขพิเศษ"></textarea></label>
+  <label class="f">บันทึกเพิ่มเติม (คู่สัญญาเห็นได้เมื่อเชื่อมบัญชี)<textarea class="field" id="loan-note" placeholder="เช่น หลักประกัน ผู้ค้ำ เงื่อนไขพิเศษ"></textarea></label>
   <label class="f" id="loan-files-wrap">แนบสัญญากู้ยืม (รูปหรือ PDF เลือกได้หลายไฟล์)<input class="field" id="loan-files" type="file" accept="image/*,application/pdf" multiple></label>
   <div class="preview" id="loan-preview" aria-live="polite"></div>
   <div class="err" id="loan-err" role="alert"></div>
@@ -309,6 +316,14 @@ textarea.field{min-height:64px;resize:vertical}
 <dialog id="dlg-file" aria-labelledby="file-title"><div class="dlg viewer">
   <h2 id="file-title" style="overflow-wrap:anywhere">ไฟล์แนบ</h2><div id="file-body"></div>
   <div class="dlg-foot"><a class="btn" id="file-open" target="_blank" rel="noopener">เปิดในแท็บใหม่</a><button class="btn primary" type="button" data-act="close-dlg">ปิด</button></div>
+</div></dialog>
+
+<dialog id="dlg-join" aria-labelledby="join-title"><div class="dlg">
+  <h2 id="join-title">เชื่อมสัญญาด้วยรหัสเชิญ</h2>
+  <p class="note" style="margin:0">ใส่รหัส 8 ตัวที่เจ้าหนี้หรือลูกหนี้ของคุณส่งมา สัญญานั้นจะมาอยู่ในบัญชีของคุณ</p>
+  <label class="f">รหัสเชิญ<input class="field num" id="join-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" style="letter-spacing:.12em;text-transform:uppercase"></label>
+  <div class="err" id="join-err" role="alert"></div>
+  <div class="dlg-foot"><button class="btn ghost" type="button" data-act="join-cancel">ยกเลิก</button><button class="btn primary" type="button" data-act="join-submit">เชื่อมสัญญา</button></div>
 </div></dialog>
 
 <dialog id="dlg-text" aria-labelledby="text-title"><div class="dlg">
@@ -359,25 +374,27 @@ function schedule(loan) {
   return rows;
 }
 function calc(loan) {
-  const rows = schedule(loan), pays = paymentsOf(loan.id), t = todayISO();
-  let paidP = 0, paidI = 0; const byNo = {}, intByNo = {};
+  const rows = schedule(loan), all = paymentsOf(loan.id), pays = all.filter(isOk), t = todayISO();
+  let paidP = 0, paidI = 0; const byNo = {}, intByNo = {}, pendByNo = {};
+  for (const p of all) if (p.status === 'pending') pendByNo[p.no] = (pendByNo[p.no] || 0) + (p.amount || 0);
   for (const p of pays) { paidP += p.principal || 0; paidI += p.interest || 0; byNo[p.no] = (byNo[p.no] || 0) + (p.amount || 0); intByNo[p.no] = (intByNo[p.no] || 0) + (p.interest || 0); }
   const outstanding = Math.max(0, r2(loan.principal - paidP));
   const done = !!loan.closed || outstanding <= 0.009;
   let next = null; const overdue = [];
   for (const r of rows) {
-    r.paid = r2(byNo[r.no] || 0); r.left = Math.max(0, r2(r.amount - r.paid)); r.intLeft = Math.max(0, r2(r.interest - (intByNo[r.no] || 0)));
+    r.paid = r2(byNo[r.no] || 0); r.pending = r2(pendByNo[r.no] || 0); r.left = Math.max(0, r2(r.amount - r.paid)); r.intLeft = Math.max(0, r2(r.interest - (intByNo[r.no] || 0)));
     r.state = r.left <= 0.009 || done ? 'paid' : r.due < t ? 'late' : r.paid > 0 ? 'part' : 'due';
     if (r.state !== 'paid') { if (!next) next = r; if (r.due < t) overdue.push(r); }
   }
   const totalI = r2(rows.reduce((a, r) => a + r.interest, 0));
-  return {rows, pays, paidP: r2(paidP), paidI: r2(paidI), outstanding, totalI, intLeft: done ? 0 : Math.max(0, r2(totalI - paidI)), next, overdue,
+  return {rows, pays, all, paidP: r2(paidP), paidI: r2(paidI), outstanding, totalI, intLeft: done ? 0 : Math.max(0, r2(totalI - paidI)), next, overdue,
     overdueSum: r2(overdue.reduce((a, r) => a + r.left, 0)), status: done ? 'closed' : overdue.length ? 'late' : 'active',
     pct: loan.principal > 0 ? Math.min(100, Math.round(paidP / loan.principal * 100)) : 0};
 }
 function rowPill(r) {
   const t = todayISO();
   if (r.state === 'paid') return '<span class="pill good">ชำระแล้ว</span>';
+  if (r.pending > 0) return '<span class="pill warn">รอยืนยัน ' + fmt(r.pending) + '</span>';
   if (r.state === 'late') return '<span class="pill crit">เกินกำหนด ' + daysBetween(r.due, t) + ' วัน</span>';
   if (r.state === 'part') return '<span class="pill warn">ชำระบางส่วน</span>';
   const d = daysBetween(t, r.due);
@@ -397,7 +414,7 @@ const loanById = id => loans().find(l => l.id === id);
 
 function buildDemo() {
   const t = todayISO(), L = [], P = [];
-  const mk = (loan, paidCount) => { L.push(loan); schedule(loan).slice(0, paidCount).forEach(r => P.push({id: 'dp' + P.length, loanId: loan.id, no: r.no, dueDate: r.due, date: r.due, amount: r.amount, interest: r.interest, principal: r.principal, method: 'โอนผ่านธนาคาร', note: '', slip: null, createdAt: 0})); };
+  const mk = (loan, paidCount) => { L.push(loan); schedule(loan).slice(0, paidCount).forEach(r => P.push({id: 'dp' + P.length, loanId: loan.id, no: r.no, dueDate: r.due, date: r.due, amount: r.amount, interest: r.interest, principal: r.principal, method: 'โอนผ่านธนาคาร', note: '', slip: null, createdAt: 0, status: 'confirmed'})); };
   mk({id: 'd1', kind: 'lend', name: 'สมชาย (ตัวอย่าง)', phone: '', principal: 60000, rate: 12, mode: 'reducing', term: 12, startDate: addMonths(t, -5), firstDue: addMonths(addDays(t, 5), -4), note: 'ยืมไปซ่อมรถ', files: [], closed: false}, 4);
   mk({id: 'd2', kind: 'lend', name: 'ร้านป้าแดง (ตัวอย่าง)', phone: '', principal: 20000, rate: 0, mode: 'none', term: 4, startDate: addMonths(t, -2), firstDue: addMonths(addDays(t, -6), -1), note: '', files: [], closed: false}, 1);
   mk({id: 'd3', kind: 'borrow', name: 'พี่นก (ตัวอย่าง)', phone: '', principal: 150000, rate: 6, mode: 'flat', term: 24, startDate: addMonths(t, -9), firstDue: addMonths(addDays(t, 12), -8), note: 'ยืมมาลงทุนร้าน', files: [], closed: false}, 8);
@@ -410,11 +427,29 @@ const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.su
 const BUCKET = 'debtbook';
 let user = null;
 const plain = o => JSON.parse(JSON.stringify(o));
+const EXTRA = ['id', 'ownerId', 'counterpartyId', 'inviteCode', 'mine', 'creatorId', 'status'];
+const mapLoan = r => { const d = r.data || {}, mine = r.user_id === user.id;
+  return {...d, id: r.id, ownerId: r.user_id, counterpartyId: r.counterparty_id || null, inviteCode: r.invite_code || null, mine,
+    kind: mine ? d.kind : (d.kind === 'lend' ? 'borrow' : 'lend'), name: mine ? d.name : (d.ownerName || 'คู่สัญญา'), phone: mine ? d.phone : ''}; };
+const mapPay = r => ({...r.data, id: r.id, creatorId: r.user_id, status: r.status || 'confirmed'});
+const roleOf = l => !l.counterpartyId ? 'solo' : l.kind === 'lend' ? 'creditor' : 'debtor';
+const isOk = p => p.status !== 'pending' && p.status !== 'rejected';
+const canEditPay = (l, p) => roleOf(l) !== 'debtor' || (p.creatorId === user.id && p.status === 'pending');
 async function put(name, obj) {
-  const {id, ...body} = plain(obj), row = {id, user_id: user.id, data: body, updated_at: new Date().toISOString()};
-  if (name === 'payments') row.loan_id = body.loanId;
-  const {error} = await sb.from('debtbook_' + name).upsert(row); if (error) throw error;
-  const i = data[name].findIndex(x => x.id === id); if (i >= 0) data[name][i] = {...body, id}; else data[name].push({...body, id});
+  const o = plain(obj), body = {}; for (const k in o) if (!EXTRA.includes(k)) body[k] = o[k];
+  const row = {id: o.id, data: body, updated_at: new Date().toISOString()};
+  if (name === 'loans') row.user_id = user.id; else { row.user_id = o.creatorId || user.id; row.loan_id = body.loanId; row.status = o.status || 'confirmed'; }
+  const i = data[name].findIndex(x => x.id === o.id), t = sb.from('debtbook_' + name);
+  const {error} = i >= 0 ? await t.update(name === 'loans' ? {data: body, updated_at: row.updated_at} : {data: body, status: row.status, updated_at: row.updated_at}).eq('id', o.id) : await t.insert(row);
+  if (error) throw error;
+  const item = name === 'loans' ? {...(i >= 0 ? data.loans[i] : {ownerId: user.id, counterpartyId: null, inviteCode: null, mine: true}), ...body, id: o.id} : {...body, id: o.id, creatorId: row.user_id, status: row.status};
+  if (i >= 0) data[name][i] = item; else data[name].push(item);
+  render();
+}
+async function patchLoan(id, cols) {
+  const {error} = await sb.from('debtbook_loans').update(cols).eq('id', id); if (error) throw error;
+  const l = data.loans.find(x => x.id === id);
+  if (l) { if ('invite_code' in cols) l.inviteCode = cols.invite_code; if ('counterparty_id' in cols) l.counterpartyId = cols.counterparty_id; }
   render();
 }
 async function del(name, id) {
@@ -422,24 +457,41 @@ async function del(name, id) {
   data[name] = data[name].filter(x => x.id !== id); render();
 }
 function failMsg(e) { return navigator.onLine === false ? 'ออฟไลน์อยู่ ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง' : 'บันทึกไม่สำเร็จ ลองอีกครั้ง'; }
-async function loadAll() {
-  store.mode = 'cloud'; store.ready = store.confirmed = false; render();
-  const [a, b] = await Promise.all([sb.from('debtbook_loans').select('id,data'), sb.from('debtbook_payments').select('id,data')]);
-  if (a.error || b.error) { store.mode = 'error'; store.slow = true; render(); return; }
-  data.loans = a.data.map(r => ({...r.data, id: r.id})); data.payments = b.data.map(r => ({...r.data, id: r.id}));
+let lastLoad = 0, firstLoadDone = false;
+async function loadAll(silent) {
+  store.mode = 'cloud'; if (silent !== true) { store.ready = store.confirmed = false; render(); }
+  const [a, b] = await Promise.all([sb.from('debtbook_loans').select('id,data,user_id,counterparty_id,invite_code'), sb.from('debtbook_payments').select('id,data,user_id,status')]);
+  if (a.error || b.error) { if (silent !== true) { store.mode = 'error'; store.slow = true; render(); } return; }
+  data.loans = a.data.map(mapLoan); data.payments = b.data.map(mapPay); lastLoad = Date.now();
   store.ready = store.confirmed = true; store.slow = false; render();
   loadUname().catch(() => {});
+  if (!firstLoadDone) { firstLoadDone = true; if (pendingJoin()) openJoin(pendingJoin()); }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && user && store.ready && Date.now() - lastLoad > 15000 && !document.querySelector('dialog[open]')) loadAll(true); });
+let authMode = 'login';
+const joinFromLink = (new URLSearchParams(location.search).get('join') || '').toUpperCase();
+if (joinFromLink) { try { localStorage.setItem('debtbook.join', joinFromLink); } catch (e) {} history.replaceState(null, '', location.pathname + location.hash); }
+const pendingJoin = () => { try { return localStorage.getItem('debtbook.join') || ''; } catch (e) { return ''; } };
+function setAuthMode(m) {
+  authMode = m; const su = m === 'signup';
+  document.querySelectorAll('[data-auth]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.auth === m)));
+  $('auth-uname-wrap').hidden = !su; $('auth-email-label').textContent = su ? 'อีเมล' : 'อีเมล หรือชื่อผู้ใช้';
+  $('auth-email').autocomplete = su ? 'email' : 'username'; $('auth-pass').autocomplete = su ? 'new-password' : 'current-password';
+  $('auth-submit').textContent = su ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'; $('auth-err').textContent = '';
+  $('auth-msg').textContent = pendingJoin() ? 'คุณได้รับคำเชิญให้เชื่อมสัญญา ' + (su ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ') + 'ก่อน แล้วระบบจะพาไปยืนยันรหัสเชิญ' : su ? 'เจ้าหนี้และลูกหนี้ต่างคนต่างสมัครบัญชีของตัวเอง แล้วเชื่อมสัญญากันด้วยรหัสเชิญ' : 'เข้าสู่ระบบเพื่อดูสัญญาของคุณ';
+}
+document.querySelectorAll('[data-auth]').forEach(b => b.addEventListener('click', () => { $('auth-ok').hidden = true; setAuthMode(b.dataset.auth); }));
 function showAuth(kind) {
   $('app').hidden = true; $('auth').hidden = false; const cfg = kind === 'config';
-  $('auth-email-wrap').hidden = $('auth-pass-wrap').hidden = $('auth-actions').hidden = cfg;
-  if (cfg) $('auth-msg').textContent = 'ยังไม่ได้ตั้งค่าฐานข้อมูล ใส่ Project URL และ anon key ของ Supabase ในไฟล์ config.js ก่อน (ดูขั้นตอนใน README)';
+  $('auth-seg').hidden = $('auth-email-wrap').hidden = $('auth-pass-wrap').hidden = $('auth-submit').hidden = cfg;
+  if (cfg) { $('auth-uname-wrap').hidden = true; $('auth-msg').textContent = 'ยังไม่ได้ตั้งค่าฐานข้อมูล ใส่ Project URL และ anon key ของ Supabase ในไฟล์ config.js ก่อน (ดูขั้นตอนใน README)'; }
+  else setAuthMode(authMode);
 }
 function hideAuth() { $('auth').hidden = true; $('app').hidden = false; $('auth-pass').value = ''; }
 function setUser(u) {
   if ((u && u.id) === (user && user.id)) return;
   user = u || null;
-  if (user) { hideAuth(); setTimeout(loadAll, 0); } else { data.loans = []; data.payments = []; showAuth('login'); }
+  if (user) { firstLoadDone = false; state.view = 'overview'; state.loanId = null; hideAuth(); setTimeout(loadAll, 0); } else { data.loans = []; data.payments = []; myUname = null; authMode = 'login'; showAuth('login'); }
 }
 async function initStore() {
   if (!sb) { showAuth('config'); return; }
@@ -448,32 +500,57 @@ async function initStore() {
   const {data: d} = await sb.auth.getSession();
   if (d && d.session) setUser(d.session.user); else if (!user) showAuth('login');
 }
-async function authSubmit(signup) {
-  const ident = $('auth-email').value.trim(), password = $('auth-pass').value, err = $('auth-err');
-  if (!ident || password.length < 6) { err.textContent = 'กรอกอีเมลหรือชื่อผู้ใช้ และรหัสผ่านอย่างน้อย 6 ตัว'; return; }
-  if (signup && !ident.includes('@')) { err.textContent = 'สมัครสมาชิกต้องใช้อีเมล ตั้งชื่อผู้ใช้ได้หลังเข้าสู่ระบบ ที่เมนูสำรองข้อมูล'; return; }
-  err.textContent = ''; $('auth-login').disabled = $('auth-signup').disabled = true;
+const UNAME_RE = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
+function signupError(e) {
+  const c = (e && (e.code || '')) + ' ' + ((e && e.message) || '');
+  if (/email_address_not_authorized|not authorized/i.test(c)) return 'ระบบส่งอีเมลยืนยันให้อีเมลนี้ไม่ได้ ผู้ดูแลต้องตั้งค่าการส่งอีเมล (SMTP) หรือปิดการยืนยันอีเมลใน Supabase ก่อน';
+  if (/rate.?limit/i.test(c)) return 'มีคนสมัครพร้อมกันมากเกินโควตาส่งอีเมลยืนยัน รอสักครู่แล้วลองใหม่';
+  if (/already registered|user_already_exists/i.test(c)) return 'อีเมลนี้มีบัญชีอยู่แล้ว ลองเข้าสู่ระบบแทน';
+  if (/weak|password/i.test(c)) return 'รหัสผ่านสั้นหรือเดาง่ายเกินไป ลองรหัสที่ยาวขึ้น';
+  if (/invalid.*email|email.*invalid/i.test(c)) return 'รูปแบบอีเมลไม่ถูกต้อง';
+  if (/signup.*disabled|signups not allowed/i.test(c)) return 'ระบบปิดรับสมัครสมาชิกอยู่';
+  return 'สมัครไม่สำเร็จ: ' + ((e && e.message) || 'ลองอีกครั้ง');
+}
+async function authSubmit() {
+  const signup = authMode === 'signup', ident = $('auth-email').value.trim(), password = $('auth-pass').value, err = $('auth-err'), btn = $('auth-submit');
+  const uname = $('auth-uname').value.trim().toLowerCase();
+  $('auth-ok').hidden = true;
+  if (signup) {
+    if (!UNAME_RE.test(uname)) { err.textContent = 'ชื่อผู้ใช้ใช้ได้เฉพาะ a-z ตัวเลข . _ - ยาว 3 ถึง 30 ตัว และขึ้นต้นด้วยตัวอักษรหรือตัวเลข'; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ident)) { err.textContent = 'กรอกอีเมลให้ถูกต้อง เช่น name@example.com'; return; }
+  } else if (!ident) { err.textContent = 'กรอกอีเมลหรือชื่อผู้ใช้'; return; }
+  if (password.length < 6) { err.textContent = 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัว'; return; }
+  err.textContent = ''; btn.disabled = true; btn.textContent = signup ? 'กำลังสมัคร' : 'กำลังเข้าสู่ระบบ';
   try {
-    let email = ident, bad = false;
-    if (!ident.includes('@')) { const r = await sb.rpc('email_for_username', {u: ident}); if (r.error) throw r.error; if (r.data) email = r.data; else bad = true; }
-    if (bad) err.textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
-    else {
-      const res = signup ? await sb.auth.signUp({email, password, options: {emailRedirectTo: location.origin + location.pathname}}) : await sb.auth.signInWithPassword({email, password});
-      if (res.error) err.textContent = signup ? 'สมัครไม่สำเร็จ: ' + res.error.message : 'อีเมล ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง';
-      else if (signup && !res.data.session) $('auth-msg').textContent = 'ส่งอีเมลยืนยันไปที่ ' + email + ' แล้ว กดลิงก์ในอีเมล แล้วกลับมาเข้าสู่ระบบ';
+    if (signup) {
+      const t = await sb.rpc('username_taken', {u: uname}); if (t.error) throw t.error;
+      if (t.data) err.textContent = 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น';
+      else {
+        const res = await sb.auth.signUp({email: ident, password, options: {emailRedirectTo: location.origin + location.pathname, data: {username: uname}}});
+        if (res.error) err.textContent = signupError(res.error);
+        else if (res.data.user && res.data.user.identities && res.data.user.identities.length === 0) err.textContent = 'อีเมลนี้มีบัญชีอยู่แล้ว ลองเข้าสู่ระบบแทน';
+        else if (!res.data.session) { setAuthMode('login'); $('auth-email').value = ident; $('auth-pass').value = ''; const ok = $('auth-ok'); ok.textContent = 'สมัครสำเร็จ เราส่งอีเมลยืนยันไปที่ ' + ident + ' แล้ว กดลิงก์ในอีเมล จากนั้นกลับมาเข้าสู่ระบบที่หน้านี้ (ถ้าไม่เจอ ลองดูในโฟลเดอร์สแปม)'; ok.hidden = false; }
+      }
+    } else {
+      let email = ident, bad = false;
+      if (!ident.includes('@')) { const r = await sb.rpc('email_for_username', {u: ident}); if (r.error) throw r.error; if (r.data) email = r.data; else bad = true; }
+      if (bad) err.textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+      else { const res = await sb.auth.signInWithPassword({email, password}); if (res.error) err.textContent = /not confirmed/i.test(res.error.message || '') ? 'ยังไม่ได้ยืนยันอีเมล กดลิงก์ในอีเมลยืนยันก่อน' : 'อีเมล ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง'; }
     }
   } catch (e) { err.textContent = 'เชื่อมต่อไม่ได้ ลองอีกครั้ง'; }
-  $('auth-login').disabled = $('auth-signup').disabled = false;
+  btn.disabled = false; btn.textContent = authMode === 'signup' ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
 }
 let myUname = null;
 async function loadUname() {
   const r = await sb.from('usernames').select('username').eq('user_id', user.id).maybeSingle();
   myUname = r.data ? r.data.username : null;
+  const want = user.user_metadata && user.user_metadata.username;
+  if (!myUname && want && UNAME_RE.test(want)) { const ins = await sb.from('usernames').insert({username: want, user_id: user.id, email: user.email}); if (!ins.error) myUname = want; }
   if (document.activeElement !== $('uname')) $('uname').value = myUname || '';
 }
 async function saveUname() {
   const u = $('uname').value.trim().toLowerCase(), e = $('uname-err'); e.textContent = '';
-  if (!/^[a-z0-9][a-z0-9_.-]{2,29}$/.test(u)) { e.textContent = 'ใช้ได้เฉพาะ a-z ตัวเลข . _ - ยาว 3 ถึง 30 ตัว และขึ้นต้นด้วยตัวอักษรหรือตัวเลข'; return; }
+  if (!UNAME_RE.test(u)) { e.textContent = 'ใช้ได้เฉพาะ a-z ตัวเลข . _ - ยาว 3 ถึง 30 ตัว และขึ้นต้นด้วยตัวอักษรหรือตัวเลข'; return; }
   if (u === myUname) { toast('ใช้ชื่อผู้ใช้นี้อยู่แล้ว'); return; }
   const t = await sb.rpc('username_taken', {u}); if (t.error) throw t.error;
   if (t.data) { e.textContent = 'ชื่อนี้มีคนใช้แล้ว ลองชื่ออื่น'; return; }
@@ -482,8 +559,7 @@ async function saveUname() {
   if (ins.error) { e.textContent = 'บันทึกชื่อผู้ใช้ไม่ได้ ลองอีกครั้ง'; return; }
   myUname = u; $('uname').value = u; toast('บันทึกชื่อผู้ใช้แล้ว ใช้เข้าสู่ระบบได้เลย');
 }
-$('auth-form').addEventListener('submit', e => { e.preventDefault(); authSubmit(false); });
-$('auth-signup').addEventListener('click', () => authSubmit(true));
+$('auth-form').addEventListener('submit', e => { e.preventDefault(); authSubmit(); });
 
 /* ---------- files ---------- */
 async function shrink(file) {
@@ -496,10 +572,10 @@ async function shrink(file) {
     return blob && blob.size < file.size ? blob : file;
   } catch (e) { return file; }
 }
-async function uploadFile(file) {
+async function uploadFile(file, loanId) {
   const blob = await shrink(file), type = blob.type || file.type || 'application/octet-stream';
   const ext = type === 'image/jpeg' ? '.jpg' : type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : type === 'application/pdf' ? '.pdf' : '';
-  const path = user.id + '/' + newId('f') + ext;
+  const path = loanId + '/' + newId('f') + ext;
   const {error} = await sb.storage.from(BUCKET).upload(path, blob, {contentType: type});
   if (error) throw {message: 'อัปโหลดไม่สำเร็จ: ' + error.message};
   return {id: path, name: file.name, type, size: blob.size};
@@ -529,18 +605,20 @@ function render() {
   if (state.view === 'overview') renderOverview();
   if (state.view === 'contracts') renderContracts();
   if (state.view === 'history') renderHistory();
-  if (state.view === 'more') { $('more-user').textContent = user ? 'เข้าสู่ระบบด้วย ' + user.email : ''; $('more-storage').textContent = 'ข้อมูลสัญญาและรายการโอนเก็บในฐานข้อมูล Supabase ของคุณ ไฟล์สัญญาและสลิปเก็บใน Supabase Storage แบบส่วนตัว แต่ละบัญชีเห็นเฉพาะข้อมูลของตัวเอง เปิดจากเครื่องไหนก็เห็นข้อมูลชุดเดียวกัน'; }
+  if (state.view === 'more') { $('more-user').textContent = user ? 'เข้าสู่ระบบด้วย ' + user.email : ''; $('more-storage').textContent = 'ข้อมูลสัญญาและรายการโอนเก็บในฐานข้อมูล Supabase ของคุณ ไฟล์สัญญาและสลิปเก็บใน Supabase Storage แบบส่วนตัว แต่ละบัญชีเห็นเฉพาะสัญญาของตัวเอง และสัญญาที่เชื่อมกันด้วยรหัสเชิญ ซึ่งทั้งเจ้าหนี้และลูกหนี้ของสัญญานั้นเห็นร่วมกัน'; }
 }
 const loading = () => '<div class="empty">' + (store.slow ? 'ยังเชื่อมต่อที่เก็บข้อมูลไม่ได้' : 'กำลังโหลดข้อมูล') + '</div>';
 
 function payRow(p, withLoan) {
   const l = loanById(p.loanId); if (!l) return '';
-  const k = KIND[l.kind];
-  return '<div class="row"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc((l.name || '?').trim().charAt(0)) + '</span><div class="grow"><div class="t1">' + (withLoan ? esc(l.name) + ' · ' : '') + (p.no ? 'งวดที่ ' + p.no : 'ชำระเพิ่มนอกงวด') + '</div>' +
+  const k = KIND[l.kind], role = roleOf(l), edit = !isDemo() && canEditPay(l, p);
+  const st = p.status === 'pending' ? ' <span class="pill warn">' + (role === 'creditor' ? 'รอคุณยืนยัน' : 'รอเจ้าหนี้ยืนยัน') + '</span>' : p.status === 'rejected' ? ' <span class="pill crit">ไม่ผ่านการยืนยัน</span>' : '';
+  return '<div class="row"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc((l.name || '?').trim().charAt(0)) + '</span><div class="grow"><div class="t1">' + (withLoan ? esc(l.name) + ' · ' : '') + (p.no ? 'งวดที่ ' + p.no : 'ชำระเพิ่มนอกงวด') + st + '</div>' +
     '<div class="t2">โอน ' + dfmt(p.date) + (p.dueDate ? ' · ครบกำหนด ' + dfmt(p.dueDate) : '') + ' · ' + esc(p.method || '') + '<br>เงินต้น ' + fmt(p.principal) + ' · ดอกเบี้ย ' + fmt(p.interest) + (p.note ? ' · ' + esc(p.note) : '') + '</div></div>' +
-    '<div style="display:grid;gap:4px;justify-items:end"><span class="amt num ' + k.cls + '">' + (l.kind === 'lend' ? '+' : '−') + fmt(p.amount) + '</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
-    (p.slip ? slipView(p.slip, 'ดูสลิป') + slipAdd(p.id, 'เปลี่ยนสลิป') : slipAdd(p.id, 'แนบสลิป')) +
-    '<button class="btn sm ghost danger" type="button" data-act="del-pay" data-id="' + esc(p.id) + '" aria-label="ลบรายการชำระนี้">ลบ</button></span></div></div>';
+    '<div style="display:grid;gap:4px;justify-items:end"><span class="amt num ' + (isOk(p) ? k.cls : '') + '"' + (isOk(p) ? '' : ' style="color:var(--muted)"') + '>' + (l.kind === 'lend' ? '+' : '−') + fmt(p.amount) + '</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
+    (p.status === 'pending' && role === 'creditor' ? '<button class="btn sm primary" type="button" data-act="confirm-pay" data-id="' + esc(p.id) + '">ยืนยันรับเงิน</button><button class="btn sm" type="button" data-act="reject-pay" data-id="' + esc(p.id) + '">ไม่ผ่าน</button>' : '') +
+    (p.slip ? slipView(p.slip, 'ดูสลิป') + (edit ? slipAdd(p.id, 'เปลี่ยนสลิป') : '') : (edit ? slipAdd(p.id, 'แนบสลิป') : '')) +
+    (edit ? '<button class="btn sm ghost danger" type="button" data-act="del-pay" data-id="' + esc(p.id) + '" aria-label="ลบรายการชำระนี้">ลบ</button>' : '') + '</span></div></div>';
 }
 
 function renderOverview() {
@@ -553,18 +631,20 @@ function renderOverview() {
     for (const r of c.rows) { if (r.state === 'paid') continue; const d = daysBetween(t, r.due);
       if (d < 0) { lateN++; lateSum += r.left; follow.push({l, r}); } else if (d <= 30) { if (d <= 7) { soonN++; soonSum += r.left; } follow.push({l, r}); } }
   }
+  let waitN = 0, sentN = 0; for (const p of payments()) { if (p.status !== 'pending') continue; const l = loanById(p.loanId); if (l) roleOf(l) === 'creditor' ? waitN++ : sentN++; }
   const net = r2(sum.lend.out - sum.borrow.out);
   $('ov-net').textContent = (net < 0 ? '−' : '') + fmt(Math.abs(net));
   $('ov-net-sub').textContent = net >= 0 ? 'คุณมีเงินรอรับคืนมากกว่าที่ต้องจ่าย' : 'คุณมีหนี้ที่ต้องจ่ายมากกว่าเงินรอรับคืน';
   $('ov-in').textContent = fmt(sum.lend.out); $('ov-in-n').textContent = sum.lend.n + ' สัญญา'; $('ov-in-i').textContent = fmt(sum.lend.i); $('ov-in-ir').textContent = fmt(sum.lend.ir);
   $('ov-out').textContent = fmt(sum.borrow.out); $('ov-out-n').textContent = sum.borrow.n + ' สัญญา'; $('ov-out-i').textContent = fmt(sum.borrow.i); $('ov-out-ir').textContent = fmt(sum.borrow.ir);
   $('ov-alerts').innerHTML = '<div class="alert ' + (lateN ? 'crit' : '') + '"><div class="n num">' + lateN + ' งวด</div><div class="t">เกินกำหนด' + (lateN ? ' รวม ' + fmt(lateSum) : '') + '</div></div>' +
-    '<div class="alert ' + (soonN ? 'warn' : '') + '"><div class="n num">' + soonN + ' งวด</div><div class="t">ครบกำหนดใน 7 วัน' + (soonN ? ' รวม ' + fmt(soonSum) : '') + '</div></div>';
+    '<div class="alert ' + (soonN ? 'warn' : '') + '"><div class="n num">' + soonN + ' งวด</div><div class="t">ครบกำหนดใน 7 วัน' + (soonN ? ' รวม ' + fmt(soonSum) : '') + '</div></div>' +
+    (waitN ? '<div class="alert warn"><div class="n num">' + waitN + ' รายการ</div><div class="t">ลูกหนี้แจ้งชำระแล้ว รอคุณยืนยัน</div></div>' : '') + (sentN ? '<div class="alert"><div class="n num">' + sentN + ' รายการ</div><div class="t">คุณแจ้งชำระแล้ว รอเจ้าหนี้ยืนยัน</div></div>' : '');
   follow.sort((a, b) => a.r.due < b.r.due ? -1 : 1);
   $('ov-upcoming').innerHTML = follow.length ? follow.slice(0, 8).map(({l, r}) => '<div class="row"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><div class="grow"><div class="t1">' + esc(l.name) + ' <span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span></div><div class="t2">งวดที่ ' + r.no + ' · ครบกำหนด ' + dfmt(r.due) + ' ' + rowPill(r) + '</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="amt num">' + fmt(r.left) + '</span><button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + KIND[l.kind].verb + '</button></div></div>').join('') : '<div class="empty">ไม่มีงวดที่เกินกำหนดหรือครบกำหนดใน 30 วัน</div>';
   // chart
   const months = []; const base = new Date(); for (let i = 5; i >= 0; i--) { const d = new Date(base.getFullYear(), base.getMonth() - i, 1); months.push({key: iso(d).slice(0, 7), label: d.toLocaleDateString('th-TH', {month: 'short'}), in: 0, out: 0}); }
-  for (const p of payments()) { const m = months.find(x => x.key === String(p.date).slice(0, 7)), l = loanById(p.loanId); if (m && l) m[l.kind === 'lend' ? 'in' : 'out'] += p.amount || 0; }
+  for (const p of payments()) { if (!isOk(p)) continue; const m = months.find(x => x.key === String(p.date).slice(0, 7)), l = loanById(p.loanId); if (m && l) m[l.kind === 'lend' ? 'in' : 'out'] += p.amount || 0; }
   const max = Math.max(1, ...months.map(m => Math.max(m.in, m.out)));
   $('ov-chart').innerHTML = months.map(m => '<div class="mcol"><div class="bar" style="height:' + (m.in / max * 100) + '%" title="รับชำระ ' + esc(fmt(m.in)) + '">' + (m.in ? '<span>' + short(m.in) + '</span>' : '') + '</div><div class="bar out" style="height:' + (m.out / max * 100) + '%" title="จ่ายชำระ ' + esc(fmt(m.out)) + '">' + (m.out ? '<span>' + short(m.out) + '</span>' : '') + '</div></div>').join('');
   $('ov-chart-labels').innerHTML = months.map(m => '<span>' + esc(m.label) + '</span>').join('');
@@ -584,7 +664,7 @@ function renderContracts() {
   const list = loans().filter(x => (state.lf === 'all' || x.kind === state.lf) && (!q || (x.name || '').toLowerCase().includes(q))).map(x => ({l: x, c: calc(x)})).sort((a, b) => order[a.c.status] - order[b.c.status] || (a.l.name > b.l.name ? 1 : -1));
   $('loan-list').innerHTML = list.length ? list.map(({l, c}) => {
     const st = c.status === 'closed' ? '<span class="pill good">ปิดสัญญาแล้ว</span>' : c.status === 'late' ? '<span class="pill crit">ค้าง ' + c.overdue.length + ' งวด</span>' : '<span class="pill">ปกติ</span>';
-    return '<button class="card loan" type="button" data-act="open-loan" data-id="' + esc(l.id) + '"><span class="head"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="name">' + esc(l.name) + '</span><br><span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span> ' + st + '</span></span>' +
+    return '<button class="card loan" type="button" data-act="open-loan" data-id="' + esc(l.id) + '"><span class="head"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="name">' + esc(l.name) + '</span><br><span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span> ' + st + (l.counterpartyId ? ' <span class="pill">เชื่อมบัญชีแล้ว</span>' : '') + '</span></span>' +
       '<span><span class="note">เงินต้นคงเหลือ</span><br><span class="out-amt num">' + fmt(c.outstanding) + '</span></span><span class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '"><i style="width:' + c.pct + '%"></i></span>' +
       '<span class="meta"><span>คืนแล้ว ' + c.pct + '% ของ ' + fmt(l.principal) + '</span><span>' + (c.next ? 'งวดถัดไป ' + dfmt(c.next.due) : 'ไม่มีงวดค้าง') + '</span></span></button>';
   }).join('') : '<div class="empty">ไม่พบสัญญา</div>';
@@ -600,14 +680,28 @@ function renderDetail(l) {
     '<div class="stat"><div class="l">ดอกเบี้ยชำระแล้ว</div><div class="v num">' + fmt(c.paidI) + '</div></div><div class="stat"><div class="l">ดอกเบี้ยคงเหลือตามสัญญา</div><div class="v num">' + fmt(c.intLeft) + '</div></div>' +
     '<div class="stat"><div class="l">ค่างวด</div><div class="v num">' + fmt(c.rows[0].amount) + ' × ' + c.rows.length + ' งวด</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.no + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
     (l.note ? '<p class="note" style="margin:12px 0 0">' + esc(l.note) + '</p>' : '') +
-    '<div class="actions"><button class="btn primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '">' + k.verb + '</button><button class="btn" type="button" data-act="summary" data-id="' + esc(l.id) + '">คัดลอกสรุปยอด</button><button class="btn" type="button" data-act="edit-loan" data-id="' + esc(l.id) + '">แก้ไข</button><button class="btn" type="button" data-act="toggle-close" data-id="' + esc(l.id) + '">' + (l.closed ? 'เปิดสัญญาอีกครั้ง' : 'ปิดสัญญา') + '</button><button class="btn ghost danger" type="button" data-act="del-loan" data-id="' + esc(l.id) + '">ลบสัญญา</button></div></div>' +
-    '<div class="card"><h2>เอกสารสัญญากู้ยืม</h2><div class="files">' + (files.length ? files.map(f => fileChip(f, 'del-contract', l.id)).join('') : '<span class="empty">ยังไม่มีไฟล์สัญญา</span>') + '</div>' +
-    (store.assets ? '<div class="actions"><label class="btn sm">+ อัปโหลดสัญญา<input type="file" id="contract-add" data-loan="' + esc(l.id) + '" accept="image/*,application/pdf" multiple hidden></label></div>' : '<p class="note" style="margin:10px 0 0">มุมมองนี้ยังแนบไฟล์ไม่ได้</p>') + '</div>' +
+    '<div class="actions"><button class="btn primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระเงิน' : k.verb) + '</button><button class="btn" type="button" data-act="summary" data-id="' + esc(l.id) + '">คัดลอกสรุปยอด</button>' +
+    (l.mine ? '<button class="btn" type="button" data-act="edit-loan" data-id="' + esc(l.id) + '">แก้ไข</button><button class="btn" type="button" data-act="toggle-close" data-id="' + esc(l.id) + '">' + (l.closed ? 'เปิดสัญญาอีกครั้ง' : 'ปิดสัญญา') + '</button><button class="btn ghost danger" type="button" data-act="del-loan" data-id="' + esc(l.id) + '">ลบสัญญา</button>' : '') + '</div></div>' +
+    linkCard(l) +
+    '<div class="card"><h2>เอกสารสัญญากู้ยืม</h2><div class="files">' + (files.length ? files.map(f => fileChip(f, l.mine ? 'del-contract' : '', l.id)).join('') : '<span class="empty">ยังไม่มีไฟล์สัญญา</span>') + '</div>' +
+    (store.assets && l.mine ? '<div class="actions"><label class="btn sm">+ อัปโหลดสัญญา<input type="file" id="contract-add" data-loan="' + esc(l.id) + '" accept="image/*,application/pdf" multiple hidden></label></div>' : '') + '</div>' +
     '<div class="card"><h2>ตารางผ่อนชำระ</h2><div class="scroll"><table><thead><tr><th>งวด</th><th>วันครบกำหนด</th><th>ค่างวด</th><th>เงินต้น</th><th>ดอกเบี้ย</th><th>ชำระแล้ว</th><th>สถานะ</th><th>สลิป</th><th></th></tr></thead><tbody>' +
-    c.rows.map(r => '<tr><td class="num">' + r.no + '</td><td>' + dfmt(r.due) + '</td><td class="num">' + fmt(r.amount) + '</td><td class="num">' + fmt(r.principal) + '</td><td class="num">' + fmt(r.interest) + '</td><td class="num">' + fmt(r.paid) + '</td><td>' + rowPill(r) + '</td><td>' + (c.pays.filter(p => p.no === r.no).map(p => p.slip ? slipView(p.slip, 'ดูสลิป') : slipAdd(p.id, 'แนบสลิป')).join(' ') || '<span class="note">-</span>') + '</td><td>' + (r.state === 'paid' ? '' : '<button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">ชำระ</button>') + '</td></tr>').join('') + '</tbody></table></div></div>' +
-    '<div class="card"><h2>ประวัติการโอนของสัญญานี้</h2><div class="rows">' + (c.pays.length ? c.pays.slice().reverse().map(p => payRow(p, false)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>') + '</div></div>';
+    c.rows.map(r => '<tr><td class="num">' + r.no + '</td><td>' + dfmt(r.due) + '</td><td class="num">' + fmt(r.amount) + '</td><td class="num">' + fmt(r.principal) + '</td><td class="num">' + fmt(r.interest) + '</td><td class="num">' + fmt(r.paid) + '</td><td>' + rowPill(r) + '</td><td>' + (c.all.filter(p => p.no === r.no && p.status !== 'rejected').map(p => p.slip ? slipView(p.slip, 'ดูสลิป') : (canEditPay(l, p) ? slipAdd(p.id, 'แนบสลิป') : '')).join(' ') || '<span class="note">-</span>') + '</td><td>' + (r.state === 'paid' ? '' : '<button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระ' : 'ชำระ') + '</button>') + '</td></tr>').join('') + '</tbody></table></div></div>' +
+    '<div class="card"><h2>ประวัติการโอนของสัญญานี้</h2><div class="rows">' + (c.all.length ? c.all.slice().reverse().map(p => payRow(p, false)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>') + '</div></div>';
 }
 
+function linkCard(l) {
+  if (isDemo()) return '';
+  const other = l.kind === 'lend' ? 'ลูกหนี้' : 'เจ้าหนี้', id = esc(l.id);
+  let body;
+  if (!l.mine) body = '<p class="note" style="margin:0">สัญญานี้สร้างโดย <b>' + esc(l.name) + '</b> และเชื่อมกับบัญชีของคุณแล้ว คุณดูตารางผ่อน แจ้งชำระ และแนบสลิปได้ ส่วนเงื่อนไขสัญญาแก้ได้เฉพาะผู้สร้าง</p><div class="actions"><button class="btn sm ghost danger" type="button" data-act="leave" data-id="' + id + '">เลิกเชื่อมสัญญานี้</button></div>';
+  else if (l.counterpartyId) body = '<p class="note" style="margin:0"><span class="pill good">เชื่อมแล้ว</span> ' + other + 'เห็นสัญญานี้ในบัญชีของเขาเอง' + (l.kind === 'lend' ? ' และแจ้งชำระพร้อมสลิปเข้ามาให้คุณยืนยันได้' : ' รายการที่คุณแจ้งชำระจะรอเจ้าหนี้ยืนยันก่อนตัดยอด') + '</p><div class="actions"><button class="btn sm ghost danger" type="button" data-act="unlink" data-id="' + id + '">ยกเลิกการเชื่อม</button></div>';
+  else if (l.inviteCode) body = '<p class="note" style="margin:0 0 8px">ส่งรหัสนี้ให้' + other + ' เขาสมัครสมาชิกด้วยบัญชีของตัวเอง แล้วกด "ใส่รหัสเชิญ" รหัสใช้ได้ครั้งเดียว</p><div class="dbig num" style="letter-spacing:.12em">' + esc(l.inviteCode) + '</div><div class="actions"><button class="btn sm primary" type="button" data-act="copy-invite" data-id="' + id + '">คัดลอกข้อความเชิญ</button><button class="btn sm" type="button" data-act="cancel-code" data-id="' + id + '">ยกเลิกรหัส</button></div>';
+  else body = '<p class="note" style="margin:0">ให้' + other + 'เห็นสัญญานี้ในบัญชีของเขาเอง โดยไม่ต้องใช้รหัสผ่านร่วมกัน สร้างรหัสเชิญแล้วส่งให้เขา</p><div class="actions"><button class="btn sm primary" type="button" data-act="make-code" data-id="' + id + '">สร้างรหัสเชิญ</button></div>';
+  return '<div class="card"><h2>เชื่อมบัญชีกับ' + (l.mine ? other : 'คู่สัญญา') + '</h2>' + body + '</div>';
+}
+function openJoin(code) { $('join-code').value = code || ''; $('join-err').textContent = ''; openDlg('dlg-join'); }
+function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(8)); return Array.from(b, x => A[x % 32]).join(''); }
 function historyList() {
   const q = $('hist-search').value.trim().toLowerCase();
   return payments().map(p => ({p, l: loanById(p.loanId)})).filter(x => x.l && (state.hf === 'all' || x.l.kind === state.hf) && (!q || (x.l.name + ' ' + (x.p.note || '')).toLowerCase().includes(q)))
@@ -616,7 +710,7 @@ function historyList() {
 function renderHistory() {
   document.querySelectorAll('[data-act="hf"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.hf)));
   if (!store.ready) { $('hist-list').innerHTML = loading(); return; }
-  const list = historyList(); let inn = 0, out = 0; for (const x of list) x.l.kind === 'lend' ? inn += x.p.amount : out += x.p.amount;
+  const list = historyList(); let inn = 0, out = 0; for (const x of list) if (isOk(x.p)) x.l.kind === 'lend' ? inn += x.p.amount : out += x.p.amount;
   $('hist-title').textContent = 'ประวัติการโอน ' + list.length + ' รายการ';
   $('hist-sum').textContent = 'รับ ' + fmt(inn) + ' · จ่าย ' + fmt(out);
   $('hist-list').innerHTML = list.length ? list.map(x => payRow(x.p, true)).join('') : '<div class="empty">ไม่พบรายการ</div>';
@@ -635,6 +729,9 @@ function openLoanForm(l) {
   $('loan-title').textContent = l ? 'แก้ไขสัญญา' : 'เพิ่มสัญญา';
   $('loan-kind-lend').checked = !l || l.kind === 'lend'; $('loan-kind-borrow').checked = !!l && l.kind === 'borrow';
   $('loan-name').value = l ? l.name : ''; $('loan-phone').value = l ? l.phone || '' : '';
+  let savedName = ''; try { savedName = localStorage.getItem('debtbook.ownerName') || ''; } catch (e) {}
+  $('loan-owner').value = l ? l.ownerName || '' : savedName || myUname || '';
+  $('loan-kind-lend').disabled = $('loan-kind-borrow').disabled = !!(l && l.counterpartyId);
   $('loan-principal').value = l ? l.principal : ''; $('loan-rate').value = l ? l.rate : '0';
   $('loan-mode').value = l ? l.mode : 'reducing'; $('loan-term').value = l ? l.term : '12';
   $('loan-start').value = l ? l.startDate : t; $('loan-first').value = l ? l.firstDue : addMonths(t, 1);
@@ -642,7 +739,7 @@ function openLoanForm(l) {
   loanPreview(); openDlg('dlg-loan');
 }
 function readLoanForm() {
-  return {kind: $('loan-kind-borrow').checked ? 'borrow' : 'lend', name: $('loan-name').value.trim(), phone: $('loan-phone').value.trim(), principal: r2(num($('loan-principal').value)), rate: num($('loan-rate').value),
+  return {kind: $('loan-kind-borrow').checked ? 'borrow' : 'lend', name: $('loan-name').value.trim(), phone: $('loan-phone').value.trim(), ownerName: $('loan-owner').value.trim(), principal: r2(num($('loan-principal').value)), rate: num($('loan-rate').value),
     mode: $('loan-mode').value, term: Math.max(1, Math.round(num($('loan-term').value)) || 1), startDate: $('loan-start').value, firstDue: $('loan-first').value, note: $('loan-note').value.trim()};
 }
 function loanPreview() {
@@ -661,10 +758,11 @@ $('loan-form').addEventListener('submit', async e => {
   if (!f.startDate || !f.firstDue) return err.textContent = 'เลือกวันที่ทำสัญญาและวันครบกำหนดงวดแรก';
   err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังบันทึก';
   try {
-    const files = editingLoan ? (editingLoan.files || []).slice() : [];
-    for (const file of $('loan-files').files) files.push(await uploadFile(file));
-    const loan = {...f, files, closed: editingLoan ? !!editingLoan.closed : false, createdAt: editingLoan ? editingLoan.createdAt || Date.now() : Date.now(), id: editingLoan ? editingLoan.id : newId('l')};
+    const loan = {...f, files: editingLoan ? (editingLoan.files || []).slice() : [], closed: editingLoan ? !!editingLoan.closed : false, createdAt: editingLoan ? editingLoan.createdAt || Date.now() : Date.now(), id: editingLoan ? editingLoan.id : newId('l')};
+    try { localStorage.setItem('debtbook.ownerName', f.ownerName); } catch (x) {}
     await put('loans', loan);
+    const picked = Array.from($('loan-files').files);
+    if (picked.length) { for (const file of picked) loan.files.push(await uploadFile(file, loan.id)); await put('loans', loan); }
     $('dlg-loan').close(); toast('บันทึกสัญญาแล้ว'); if (!editingLoan) go('contracts', loan.id);
   } catch (ex) { err.textContent = ex && ex.message && !ex.code ? ex.message : failMsg(ex); }
   btn.disabled = false; btn.textContent = 'บันทึกสัญญา';
@@ -682,7 +780,9 @@ function openPayForm(loanId, no) {
 }
 function fillPayNo(no) {
   const l = loanById($('pay-loan').value); if (!l) return; const c = calc(l);
-  $('pay-title').textContent = l.kind === 'lend' ? 'บันทึกรับชำระ' : 'บันทึกจ่ายชำระ';
+  const debtor = roleOf(l) === 'debtor';
+  $('pay-title').textContent = debtor ? 'แจ้งชำระเงินให้เจ้าหนี้ยืนยัน' : l.kind === 'lend' ? 'บันทึกรับชำระ' : 'บันทึกจ่ายชำระ';
+  $('pay-save').textContent = debtor ? 'ส่งให้เจ้าหนี้ยืนยัน' : 'บันทึกการชำระ';
   $('pay-no').innerHTML = c.rows.filter(r => r.state !== 'paid').map(r => '<option value="' + r.no + '">งวดที่ ' + r.no + ' · ครบกำหนด ' + esc(dfmt(r.due)) + '</option>').join('') + '<option value="0">ชำระเพิ่มนอกงวด (ตัดเงินต้น)</option>';
   if (no && c.rows.some(r => r.no === Number(no) && r.state !== 'paid')) $('pay-no').value = String(no);
   payDefaults();
@@ -709,11 +809,11 @@ $('pay-form').addEventListener('submit', async e => {
   if (!$('pay-date').value) return err.textContent = 'เลือกวันที่โอน';
   err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังบันทึก';
   try {
-    const file = $('pay-slip').files[0], slip = file ? await uploadFile(file) : null;
-    await put('payments', {id: newId('p'), loanId: l.id, no, dueDate: r ? r.due : '', date: $('pay-date').value, amount, interest, principal: r2(amount - interest), method: $('pay-method').value, note: $('pay-note').value.trim(), slip, createdAt: Date.now()});
-    $('dlg-pay').close(); toast('บันทึกการชำระแล้ว');
+    const file = $('pay-slip').files[0], slip = file ? await uploadFile(file, l.id) : null, debtor = roleOf(l) === 'debtor';
+    await put('payments', {id: newId('p'), loanId: l.id, no, dueDate: r ? r.due : '', date: $('pay-date').value, amount, interest, principal: r2(amount - interest), method: $('pay-method').value, note: $('pay-note').value.trim(), slip, createdAt: Date.now(), status: debtor ? 'pending' : 'confirmed'});
+    $('dlg-pay').close(); toast(debtor ? 'ส่งให้เจ้าหนี้ยืนยันแล้ว' : 'บันทึกการชำระแล้ว');
   } catch (ex) { err.textContent = ex && ex.message && !ex.code ? ex.message : failMsg(ex); }
-  btn.disabled = false; btn.textContent = 'บันทึกการชำระ';
+  btn.disabled = false; const sel = loanById($('pay-loan').value); btn.textContent = sel && roleOf(sel) === 'debtor' ? 'ส่งให้เจ้าหนี้ยืนยัน' : 'บันทึกการชำระ';
 });
 
 async function viewFile(id, name, type) {
@@ -745,14 +845,14 @@ document.addEventListener('change', async e => {
   if (e.target.classList.contains('slip-add')) {
     const p = data.payments.find(x => x.id === e.target.dataset.pay), file = e.target.files[0]; if (!p || !file) return;
     toast('กำลังอัปโหลดสลิป');
-    try { const old = p.slip, slip = await uploadFile(file); await put('payments', {...p, slip}); await removeAsset(old); toast('แนบสลิปแล้ว'); }
+    try { const old = p.slip, slip = await uploadFile(file, p.loanId); await put('payments', {...p, slip}); await removeAsset(old); toast('แนบสลิปแล้ว'); }
     catch (ex) { toast((ex && ex.message) || 'อัปโหลดสลิปไม่สำเร็จ'); }
     return;
   }
   if (e.target.id !== 'contract-add') return;
-  const l = data.loans.find(x => x.id === e.target.dataset.loan); if (!l || guardDemo()) return;
+  const l = data.loans.find(x => x.id === e.target.dataset.loan); if (!l || !l.mine || guardDemo()) return;
   toast('กำลังอัปโหลด');
-  try { const files = (l.files || []).slice(); for (const f of e.target.files) files.push(await uploadFile(f)); await put('loans', {...l, files}); toast('อัปโหลดสัญญาแล้ว'); }
+  try { const files = (l.files || []).slice(); for (const f of e.target.files) files.push(await uploadFile(f, l.id)); await put('loans', {...l, files}); toast('อัปโหลดสัญญาแล้ว'); }
   catch (ex) { toast(ex && ex.message && !ex.code ? ex.message : (ex && ex.message) || 'อัปโหลดไม่สำเร็จ'); }
 });
 document.addEventListener('click', async e => {
@@ -771,17 +871,29 @@ document.addEventListener('click', async e => {
     else if (a === 'view-file') viewFile(id, el.dataset.name, el.dataset.type);
     else if (a === 'summary') { const text = summaryText(loanById(id)); try { await navigator.clipboard.writeText(text); toast('คัดลอกสรุปยอดแล้ว'); } catch (x) { showText('สรุปยอด', text); } }
     else if (a === 'copy-text') { try { await navigator.clipboard.writeText($('text-body').value); toast('คัดลอกแล้ว'); } catch (x) { $('text-body').select(); toast('เลือกข้อความแล้ว กดคัดลอกจากคีย์บอร์ด'); } }
-    else if (a === 'edit-loan') { if (!guardDemo()) openLoanForm(loanById(id)); }
-    else if (a === 'toggle-close') { if (guardDemo()) return; const l = loanById(id); await put('loans', {...l, closed: !l.closed}); toast(l.closed ? 'เปิดสัญญาอีกครั้งแล้ว' : 'ปิดสัญญาแล้ว'); }
-    else if (a === 'del-loan') { if (guardDemo()) return; const l = loanById(id), pays = paymentsOf(id);
-      ask('ลบสัญญานี้', 'ลบสัญญาของ ' + l.name + ' พร้อมรายการโอน ' + pays.length + ' รายการ และไฟล์แนบทั้งหมด ลบแล้วกู้คืนไม่ได้', 'ลบสัญญา', async () => {
-        for (const p of pays) { await removeAsset(p.slip); await del('payments', p.id); } for (const f of l.files || []) await removeAsset(f); await del('loans', id); go('contracts'); toast('ลบสัญญาแล้ว'); }); }
-    else if (a === 'del-pay') { if (guardDemo()) return; const p = data.payments.find(x => x.id === id); if (!p) return;
+    else if (a === 'edit-loan') { const l = loanById(id); if (!guardDemo() && l && l.mine) openLoanForm(l); }
+    else if (a === 'toggle-close') { if (guardDemo()) return; const l = loanById(id); if (!l || !l.mine) return; await put('loans', {...l, closed: !l.closed}); toast(l.closed ? 'เปิดสัญญาอีกครั้งแล้ว' : 'ปิดสัญญาแล้ว'); }
+    else if (a === 'del-loan') { if (guardDemo()) return; const l = loanById(id), pays = paymentsOf(id); if (!l || !l.mine) return;
+      ask('ลบสัญญานี้', 'ลบสัญญาของ ' + l.name + ' พร้อมรายการโอน ' + pays.length + ' รายการ และไฟล์แนบ' + (l.counterpartyId ? ' สัญญานี้จะหายจากบัญชีของคู่สัญญาด้วย' : '') + ' ลบแล้วกู้คืนไม่ได้', 'ลบสัญญา', async () => {
+        for (const p of pays) await removeAsset(p.slip); for (const f of l.files || []) await removeAsset(f); await del('loans', id); data.payments = data.payments.filter(p => p.loanId !== id); go('contracts'); toast('ลบสัญญาแล้ว'); }); }
+    else if (a === 'confirm-pay' || a === 'reject-pay') { const p = data.payments.find(x => x.id === id); if (!p) return; await put('payments', {...p, status: a === 'confirm-pay' ? 'confirmed' : 'rejected'}); toast(a === 'confirm-pay' ? 'ยืนยันรับเงินแล้ว ตัดยอดให้แล้ว' : 'ทำเครื่องหมายว่าไม่ผ่านแล้ว'); }
+    else if (a === 'join-open') openJoin('');
+    else if (a === 'join-submit') { const code = $('join-code').value.trim().toUpperCase(), e2 = $('join-err'); if (code.length < 6) { e2.textContent = 'กรอกรหัสเชิญ 8 ตัว'; return; }
+      const r = await sb.rpc('debtbook_join', {code}); if (r.error) throw r.error;
+      if (!r.data) { e2.textContent = 'รหัสไม่ถูกต้อง ถูกใช้ไปแล้ว หรือเป็นสัญญาที่คุณสร้างเอง'; return; }
+      try { localStorage.removeItem('debtbook.join'); } catch (x) {} $('dlg-join').close(); await loadAll(true); go('contracts', r.data); toast('เชื่อมสัญญาแล้ว'); }
+    else if (a === 'join-cancel') { try { localStorage.removeItem('debtbook.join'); } catch (x) {} $('dlg-join').close(); }
+    else if (a === 'make-code') { if (guardDemo()) return; await patchLoan(id, {invite_code: newCode()}); }
+    else if (a === 'cancel-code') await patchLoan(id, {invite_code: null});
+    else if (a === 'copy-invite') { const l = loanById(id), text = 'เชิญเชื่อมสัญญาในแอพสมุดเจ้าหนี้ ลูกหนี้\nเปิดลิงก์ ' + location.origin + location.pathname + '?join=' + l.inviteCode + '\nสมัครสมาชิกหรือเข้าสู่ระบบด้วยบัญชีของคุณเอง แล้วยืนยันรหัส ' + l.inviteCode; try { await navigator.clipboard.writeText(text); toast('คัดลอกข้อความเชิญแล้ว'); } catch (x) { showText('ข้อความเชิญ', text); } }
+    else if (a === 'unlink') ask('ยกเลิกการเชื่อม', 'คู่สัญญาจะไม่เห็นสัญญานี้ในบัญชีของเขาอีก รายการที่บันทึกไว้ยังอยู่ครบ', 'ยกเลิกการเชื่อม', async () => { await patchLoan(id, {counterparty_id: null}); toast('ยกเลิกการเชื่อมแล้ว'); });
+    else if (a === 'leave') ask('เลิกเชื่อมสัญญานี้', 'สัญญานี้จะหายจากบัญชีของคุณ ผู้สร้างสัญญายังเห็นอยู่ตามเดิม', 'เลิกเชื่อม', async () => { const r = await sb.rpc('debtbook_leave', {l_id: id}); if (r.error) throw r.error; await loadAll(true); go('contracts'); toast('เลิกเชื่อมแล้ว'); });
+    else if (a === 'del-pay') { if (guardDemo()) return; const p = data.payments.find(x => x.id === id); if (!p) return; const pl = loanById(p.loanId); if (!pl || !canEditPay(pl, p)) return;
       ask('ลบรายการโอน', 'ลบรายการ ' + fmt(p.amount) + ' วันที่ ' + dfmt(p.date) + ' พร้อมสลิป ลบแล้วกู้คืนไม่ได้', 'ลบรายการ', async () => { await removeAsset(p.slip); await del('payments', id); toast('ลบรายการแล้ว'); }); }
-    else if (a === 'del-contract') { if (guardDemo()) return; const l = loanById(el.dataset.owner), f = l && (l.files || []).find(x => x.id === id); if (!f) return;
+    else if (a === 'del-contract') { if (guardDemo()) return; const l = loanById(el.dataset.owner), f = l && l.mine && (l.files || []).find(x => x.id === id); if (!f) return;
       ask('ลบไฟล์สัญญา', 'ลบไฟล์ ' + f.name + ' ลบแล้วกู้คืนไม่ได้', 'ลบไฟล์', async () => { await put('loans', {...l, files: l.files.filter(x => x.id !== id)}); await removeAsset(f); toast('ลบไฟล์แล้ว'); }); }
-    else if (a === 'csv') { const rows = [['วันที่โอน', 'คู่สัญญา', 'ประเภท', 'งวดที่', 'วันครบกำหนดงวด', 'จำนวนเงิน', 'เงินต้น', 'ดอกเบี้ย', 'ช่องทาง', 'บันทึก', 'มีสลิป']];
-      for (const p of payments().slice().sort((x, y) => x.date < y.date ? -1 : 1)) { const l = loanById(p.loanId); if (l) rows.push([p.date, l.name, KIND[l.kind].verb, p.no || '', p.dueDate || '', p.amount, p.principal, p.interest, p.method || '', p.note || '', p.slip ? 'มี' : '']); }
+    else if (a === 'csv') { const rows = [['วันที่โอน', 'คู่สัญญา', 'ประเภท', 'งวดที่', 'วันครบกำหนดงวด', 'จำนวนเงิน', 'เงินต้น', 'ดอกเบี้ย', 'ช่องทาง', 'บันทึก', 'มีสลิป', 'สถานะ']];
+      for (const p of payments().slice().sort((x, y) => x.date < y.date ? -1 : 1)) { const l = loanById(p.loanId); if (l) rows.push([p.date, l.name, KIND[l.kind].verb, p.no || '', p.dueDate || '', p.amount, p.principal, p.interest, p.method || '', p.note || '', p.slip ? 'มี' : '', p.status === 'pending' ? 'รอยืนยัน' : p.status === 'rejected' ? 'ไม่ผ่าน' : 'ยืนยันแล้ว']); }
       await saveFile('payment-history.csv', '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')); }
     else if (a === 'csv-loans') { const rows = [['คู่สัญญา', 'ประเภท', 'เงินต้น', 'ดอกเบี้ยต่อปี (%)', 'วิธีคิดดอกเบี้ย', 'จำนวนงวด', 'วันที่ทำสัญญา', 'เงินต้นคงเหลือ', 'ดอกเบี้ยชำระแล้ว', 'งวดค้างชำระ', 'สถานะ']];
       for (const l of loans()) { const c = calc(l); rows.push([l.name, KIND[l.kind].label, l.principal, l.rate, MODE[l.mode], l.term, l.startDate, c.outstanding, c.paidI, c.overdue.length, c.status === 'closed' ? 'ปิดแล้ว' : c.status === 'late' ? 'ค้างชำระ' : 'ปกติ']); }
