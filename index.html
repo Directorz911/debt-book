@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A6B58">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="สมุดหนี้">
+<title>สมุดเจ้าหนี้ ลูกหนี้</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: app shell — แถบเมนูล่างบนมือถือ, เมนูข้างบนจอกว้าง; สรุปก่อนรายละเอียด; เขียว = เงินที่จะได้รับ, ม่วง = เงินที่ต้องจ่าย */
+:root{--bg:#EDF1EF;--surface:#FFFFFF;--surface2:#F5F8F6;--ink:#0F221D;--muted:#5A6B66;--line:#DAE2DE;--accent:#0A6B58;--accent-ink:#FFFFFF;--accent-soft:#DCEFE9;--in:#0B7F5B;--in-soft:#DDF3EA;--out:#5E45CF;--out-soft:#E9E4FB;--good:#16794F;--good-soft:#DDF3EA;--warn:#96590A;--warn-soft:#FAEBD0;--crit:#B93030;--crit-soft:#FBE2E2;--shadow:0 1px 2px rgba(15,34,29,.06),0 8px 24px rgba(15,34,29,.06);--display:"Bai Jamjuree","IBM Plex Sans Thai",system-ui,sans-serif;--body:"IBM Plex Sans Thai","Leelawadee UI","Thonburi",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1412;--surface:#131F1C;--surface2:#192723;--ink:#E5EFEB;--muted:#93A6A0;--line:#25352F;--accent:#3CC9A7;--accent-ink:#04231C;--accent-soft:#143A31;--in:#48D3A0;--in-soft:#12382C;--out:#AC98FF;--out-soft:#2A2352;--good:#48D3A0;--good-soft:#12382C;--warn:#F0B658;--warn-soft:#3A2C11;--crit:#FF8E8E;--crit-soft:#401C1C;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.25);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0B1412;--surface:#131F1C;--surface2:#192723;--ink:#E5EFEB;--muted:#93A6A0;--line:#25352F;--accent:#3CC9A7;--accent-ink:#04231C;--accent-soft:#143A31;--in:#48D3A0;--in-soft:#12382C;--out:#AC98FF;--out-soft:#2A2352;--good:#48D3A0;--good-soft:#12382C;--warn:#F0B658;--warn-soft:#3A2C11;--crit:#FF8E8E;--crit-soft:#401C1C;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.25);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.25}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-columns:1fr;min-height:100vh;max-width:1120px;margin:0 auto}
+.top{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 6px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:17px}
+.brand h1{font-size:18px;white-space:nowrap}
+.top .btn{white-space:nowrap}
+@media (max-width:520px){.brand h1{font-size:16px}#sync-text{display:none}.chip{padding:6px}}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:3px 10px;border-radius:99px;white-space:nowrap}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.chip.ok i{background:var(--good)}.chip.bad i{background:var(--crit)}.chip.wait i{background:var(--warn)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--crit)}
+.btn.sm{padding:5px 10px;min-height:32px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.55;cursor:default}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
+.tab{border:0;background:none;display:grid;justify-items:center;gap:2px;padding:6px 2px;border-radius:12px;color:var(--muted);font-size:12px;font-weight:500}
+.tab svg{width:22px;height:22px}
+.tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+main{padding:8px 16px calc(96px + env(safe-area-inset-bottom));min-width:0}
+@media (min-width:900px){
+  .app{grid-template-columns:210px 1fr;grid-template-rows:auto 1fr;column-gap:8px}
+  .top{grid-column:1/-1;padding:18px 24px 10px}
+  .tabs{position:sticky;top:12px;align-self:start;grid-template-columns:1fr;border:0;background:none;padding:8px 0 0 16px;gap:4px}
+  .tab{grid-auto-flow:column;justify-content:start;justify-items:start;gap:10px;padding:10px 12px;font-size:14px}
+  main{padding:8px 24px 48px}
+}
+</style>
+<style>
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.auth-card{width:min(400px,100%);display:grid;gap:14px}
+.auth-card .brand{margin:0 0 4px}
+</style>
+<div class="auth" id="auth" hidden><form class="card auth-card" id="auth-form" novalidate>
+  <div class="brand"><div class="logo" aria-hidden="true">฿</div><h1>สมุดเจ้าหนี้ ลูกหนี้</h1></div>
+  <p class="note" id="auth-msg" style="margin:0">เข้าสู่ระบบเพื่อดูข้อมูลของคุณ ข้อมูลของแต่ละบัญชีแยกจากกัน</p>
+  <label class="f" id="auth-email-wrap">อีเมล<input class="field" id="auth-email" type="email" autocomplete="email" required></label>
+  <label class="f" id="auth-pass-wrap">รหัสผ่าน (อย่างน้อย 6 ตัว)<input class="field" id="auth-pass" type="password" autocomplete="current-password" required></label>
+  <div class="err" id="auth-err" role="alert"></div>
+  <div class="dlg-foot" id="auth-actions"><button class="btn" type="button" id="auth-signup">สมัครสมาชิก</button><button class="btn primary" type="submit" id="auth-login">เข้าสู่ระบบ</button></div>
+</form></div>
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="brand"><div class="logo" aria-hidden="true">฿</div><h1>สมุดเจ้าหนี้ ลูกหนี้</h1></div>
+    <span class="chip wait" id="sync"><i></i><span id="sync-text">กำลังโหลด</span></span>
+    <button class="btn primary sm" data-act="new-loan" type="button">+ เพิ่มสัญญา</button>
+  </header>
+  <nav class="tabs" aria-label="เมนูหลัก">
+    <button class="tab" data-act="nav" data-view="overview" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>ภาพรวม</button>
+    <button class="tab" data-act="nav" data-view="contracts" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg>สัญญา</button>
+    <button class="tab" data-act="nav" data-view="history" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>ประวัติการโอน</button>
+    <button class="tab" data-act="nav" data-view="more" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>สำรองข้อมูล</button>
+  </nav>
+  <main>
+
+<style>
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-soft);color:var(--warn);border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.banner b{font-weight:600}.banner .btn{margin-left:auto}
+.stack{display:grid;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.card h2{font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card h2 .more{margin-left:auto;font-family:var(--body);font-weight:500;font-size:13px;color:var(--accent);background:none;border:0;padding:0}
+.hero{background:var(--accent);color:var(--accent-ink);border:0;border-radius:22px;padding:20px;box-shadow:var(--shadow)}
+.hero .lbl{font-size:13px;opacity:.85}
+.hero .big{font-size:clamp(30px,8vw,42px);font-weight:700;line-height:1.15;margin:2px 0 4px}
+.hero .sub{font-size:13px;opacity:.85}
+.hero-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.hero .btn{background:rgba(255,255,255,.16);border-color:transparent;color:inherit}
+:root[data-theme="dark"] .hero .btn{background:rgba(0,0,0,.14)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero .btn{background:rgba(0,0,0,.14)}}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.side{border-left:4px solid var(--in);padding-left:14px}
+.side.out{border-left-color:var(--out)}
+.side .lbl{font-size:13px;color:var(--muted)}
+.side .amt{font-size:24px;font-weight:700}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted);margin-top:2px}
+.kv b{color:var(--ink);font-weight:500}
+.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.alert{border-radius:14px;padding:12px 14px;background:var(--surface2);border:1px solid var(--line)}
+.alert.crit{background:var(--crit-soft);border-color:transparent;color:var(--crit)}
+.alert.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.alert .n{font-size:20px;font-weight:700}
+.alert .t{font-size:13px}
+.rows{display:grid}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
+.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0}
+.row .t1{font-weight:500;overflow-wrap:anywhere}
+.row .t2{font-size:13px;color:var(--muted)}
+.row .amt{font-weight:600;white-space:nowrap;text-align:right}
+.amt.in{color:var(--in)}.amt.out{color:var(--out)}
+.ava{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-family:var(--display);font-weight:700;flex:none;background:var(--in-soft);color:var(--in)}
+.ava.out{background:var(--out-soft);color:var(--out)}
+.pill{display:inline-flex;align-items:center;font-size:12px;font-weight:500;padding:1px 9px;border-radius:99px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.pill.in{background:var(--in-soft);color:var(--in)}.pill.out{background:var(--out-soft);color:var(--out)}
+.pill.good{background:var(--good-soft);color:var(--good)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.crit{background:var(--crit-soft);color:var(--crit)}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+.chart{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:170px;padding-top:18px;border-bottom:1px solid var(--line)}
+.mcol{display:flex;gap:4px;align-items:flex-end;justify-content:center;height:100%}
+.bar{width:38%;max-width:26px;min-height:2px;border-radius:6px 6px 0 0;background:var(--in);position:relative}
+.bar.out{background:var(--out)}
+.bar span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px;color:var(--muted);white-space:nowrap;padding-bottom:2px}
+.mlabels{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;text-align:center;font-size:12px;color:var(--muted);padding-top:6px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-left:auto;font-family:var(--body);font-weight:400}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--in);margin-right:5px}
+.legend i.out{background:var(--out)}
+</style>
+    <div class="banner" id="demo-banner" hidden><span><b>ข้อมูลตัวอย่าง</b> ยังไม่มีสัญญาของคุณ ตัวเลขด้านล่างเป็นตัวอย่างและจะหายไปเมื่อเพิ่มสัญญาแรก</span><button class="btn sm" data-act="new-loan" type="button">เพิ่มสัญญาแรก</button></div>
+    <div class="banner" id="slow-banner" hidden><span>ยังเชื่อมต่อที่เก็บข้อมูลไม่ได้ ข้อมูลที่เห็นอาจไม่ใช่ล่าสุด</span></div>
+
+    <section id="v-overview" class="stack">
+      <div class="hero">
+        <div class="lbl">ยอดสุทธิ (ลูกหนี้ค้างคุณ หัก คุณค้างเจ้าหนี้)</div>
+        <div class="big num" id="ov-net">฿0.00</div>
+        <div class="sub" id="ov-net-sub">&nbsp;</div>
+        <div class="hero-actions"><button class="btn" data-act="pay" type="button">บันทึกการชำระ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button></div>
+      </div>
+      <div class="duo">
+        <div class="card"><div class="side"><div class="lbl">ลูกหนี้ · เงินต้นที่ยังไม่ได้คืน</div><div class="amt num" id="ov-in">฿0.00</div><div class="kv"><span>จำนวนสัญญา</span><b id="ov-in-n">0</b></div><div class="kv"><span>ดอกเบี้ยที่ได้รับแล้ว</span><b class="num" id="ov-in-i">฿0.00</b></div><div class="kv"><span>ดอกเบี้ยที่ยังจะได้รับ</span><b class="num" id="ov-in-ir">฿0.00</b></div></div></div>
+        <div class="card"><div class="side out"><div class="lbl">เจ้าหนี้ · เงินต้นที่คุณยังต้องคืน</div><div class="amt num" id="ov-out">฿0.00</div><div class="kv"><span>จำนวนสัญญา</span><b id="ov-out-n">0</b></div><div class="kv"><span>ดอกเบี้ยที่จ่ายไปแล้ว</span><b class="num" id="ov-out-i">฿0.00</b></div><div class="kv"><span>ดอกเบี้ยที่ยังต้องจ่าย</span><b class="num" id="ov-out-ir">฿0.00</b></div></div></div>
+      </div>
+      <div class="alerts" id="ov-alerts"></div>
+      <div class="card"><h2>งวดที่ต้องติดตาม</h2><div class="rows" id="ov-upcoming"></div></div>
+      <div class="card"><h2>เงินเข้า–ออก 6 เดือนล่าสุด<span class="legend"><span><i></i>รับชำระ</span><span><i class="out"></i>จ่ายชำระ</span></span></h2><div class="chart" id="ov-chart"></div><div class="mlabels" id="ov-chart-labels"></div></div>
+      <div class="card"><h2>การโอนล่าสุด<button class="more" data-act="nav" data-view="history" type="button">ดูทั้งหมด</button></h2><div class="rows" id="ov-recent"></div></div>
+    </section>
+
+<style>
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:9px;font-size:13px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.field{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 12px;width:100%;min-height:42px}
+.toolbar .field{flex:1;min-width:160px;width:auto}
+.loans{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.loan{text-align:left;display:grid;gap:10px;width:100%}
+.loan:hover{border-color:var(--accent)}
+.loan .head{display:flex;gap:12px;align-items:center}
+.loan .name{font-weight:600;overflow-wrap:anywhere}
+.loan .out-amt{font-size:22px;font-weight:700}
+.prog{height:8px;background:var(--surface2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;background:var(--in);border-radius:99px}
+.prog.out i{background:var(--out)}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.back{border:0;background:none;color:var(--accent);font-weight:500;padding:4px 0;margin-bottom:6px}
+.dhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.dhead h2{font-size:20px;margin:0}
+.dbig{font-size:clamp(28px,7vw,38px);font-weight:700;line-height:1.2}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
+.stat{background:var(--surface2);border-radius:12px;padding:10px 12px}
+.stat .l{font-size:12px;color:var(--muted)}.stat .v{font-weight:600}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:680px;font-size:14px}
+th{font-weight:500;color:var(--muted);font-size:12px;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+tr:last-child td{border-bottom:0}
+.files{display:flex;gap:10px;flex-wrap:wrap}
+.file{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:6px 8px 6px 6px;max-width:100%}
+.file button.open{border:0;background:none;display:flex;align-items:center;gap:8px;padding:0;min-width:0;text-align:left}
+.file .thumb{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--line);flex:none;display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted)}
+.file .fn{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.file .x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px}
+.note{font-size:13px;color:var(--muted)}
+</style>
+    <section id="v-contracts" hidden>
+      <div id="c-list">
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="กรองประเภท"><button type="button" data-act="lf" data-v="all" aria-pressed="true">ทั้งหมด</button><button type="button" data-act="lf" data-v="lend" aria-pressed="false">ลูกหนี้</button><button type="button" data-act="lf" data-v="borrow" aria-pressed="false">เจ้าหนี้</button></div>
+          <input class="field" id="loan-search" type="search" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อคู่สัญญา">
+        </div>
+        <div class="loans" id="loan-list"></div>
+      </div>
+      <div id="c-detail" class="stack" hidden></div>
+    </section>
+
+    <section id="v-history" hidden>
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="กรองทิศทาง"><button type="button" data-act="hf" data-v="all" aria-pressed="true">ทั้งหมด</button><button type="button" data-act="hf" data-v="lend" aria-pressed="false">รับชำระ</button><button type="button" data-act="hf" data-v="borrow" aria-pressed="false">จ่ายชำระ</button></div>
+        <input class="field" id="hist-search" type="search" placeholder="ค้นหาชื่อหรือบันทึก" aria-label="ค้นหาในประวัติการโอน">
+      </div>
+      <div class="card"><h2><span id="hist-title">ประวัติการโอน</span><span class="legend num" id="hist-sum"></span></h2><div class="rows" id="hist-list"></div></div>
+    </section>
+
+    <section id="v-more" class="stack" hidden>
+      <div class="card"><h2>สำรองและส่งออกข้อมูล</h2>
+        <p class="note" style="margin:0 0 12px">ดาวน์โหลดเก็บไว้เปิดใน Excel หรือ Google Sheets หรือเก็บเป็นไฟล์สำรอง</p>
+        <div class="actions" style="margin-top:0"><button class="btn" data-act="csv" type="button">ประวัติการโอน (.csv)</button><button class="btn" data-act="csv-loans" type="button">สรุปสัญญา (.csv)</button><button class="btn" data-act="json" type="button">สำรองทั้งหมด (.json)</button></div>
+      </div>
+      <div class="card"><h2>บัญชี</h2><p class="note" id="more-user" style="margin:0 0 12px"></p><button class="btn" data-act="logout" type="button">ออกจากระบบ</button></div>
+      <div class="card"><h2>ข้อมูลเก็บไว้ที่ไหน</h2><p class="note" id="more-storage" style="margin:0"></p></div>
+      <div class="card"><h2>วิธีคิดดอกเบี้ยในแอพนี้</h2>
+        <p class="note" style="margin:0"><b>ลดต้นลดดอก</b> คิดดอกเบี้ยรายเดือนจากเงินต้นที่เหลือ ค่างวดเท่ากันทุกงวด · <b>ดอกเบี้ยคงที่</b> คิดจากเงินต้นเต็มจำนวนตลอดสัญญา แล้วหารเท่ากันทุกงวด · <b>ไม่มีดอกเบี้ย</b> แบ่งเงินต้นเท่ากันทุกงวด<br>ทุกครั้งที่บันทึกการชำระ ระบบตัดดอกเบี้ยของงวดนั้นก่อน ส่วนที่เหลือจึงตัดเงินต้น และคุณแก้ตัวเลขเองได้</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<style>
+dialog{border:0;border-radius:22px;padding:0;background:var(--surface);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(8,20,17,.55)}
+.dlg{display:grid;gap:14px;padding:20px}
+.dlg h2{font-size:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:440px){.grid2{grid-template-columns:1fr}}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+label.f .field{color:var(--ink);font-size:15px}
+textarea.field{min-height:64px;resize:vertical}
+.kind{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kind label{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:0;cursor:pointer}
+.kind input{position:absolute;opacity:0}
+.kind b{font-weight:600}.kind small{color:var(--muted)}
+.kind label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.kind label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.preview{background:var(--surface2);border-radius:14px;padding:12px 14px;font-size:14px;display:grid;gap:2px}
+.preview .w{color:var(--warn);font-size:13px}
+.dlg-foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.err{color:var(--crit);font-size:13px;min-height:1em}
+.viewer img{max-width:100%;max-height:65vh;display:block;margin:0 auto;border-radius:12px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:calc(100vw - 32px);box-shadow:var(--shadow)}
+</style>
+<dialog id="dlg-loan" aria-labelledby="loan-title"><form class="dlg" id="loan-form" novalidate>
+  <h2 id="loan-title">เพิ่มสัญญา</h2>
+  <div class="kind" role="radiogroup" aria-label="ประเภทสัญญา">
+    <label><input type="radio" name="kind" id="loan-kind-lend" value="lend" checked><b>ให้ยืม</b><small>เขาเป็นลูกหนี้ของคุณ</small></label>
+    <label><input type="radio" name="kind" id="loan-kind-borrow" value="borrow"><b>ยืมมา</b><small>เขาเป็นเจ้าหนี้ของคุณ</small></label>
+  </div>
+  <div class="grid2">
+    <label class="f">ชื่อคู่สัญญา<input class="field" id="loan-name" autocomplete="off" required></label>
+    <label class="f">เบอร์โทร (ไม่บังคับ)<input class="field" id="loan-phone" inputmode="tel" autocomplete="off"></label>
+    <label class="f">เงินต้น (บาท)<input class="field num" id="loan-principal" inputmode="decimal" autocomplete="off" required></label>
+    <label class="f">ดอกเบี้ยต่อปี (%)<input class="field num" id="loan-rate" inputmode="decimal" autocomplete="off" value="0"></label>
+    <label class="f">วิธีคิดดอกเบี้ย<select class="field" id="loan-mode"><option value="reducing">ลดต้นลดดอก</option><option value="flat">ดอกเบี้ยคงที่</option><option value="none">ไม่มีดอกเบี้ย</option></select></label>
+    <label class="f">จำนวนงวด (รายเดือน)<input class="field num" id="loan-term" inputmode="numeric" autocomplete="off" value="12"></label>
+    <label class="f">วันที่ทำสัญญา<input class="field" id="loan-start" type="date" required></label>
+    <label class="f">วันครบกำหนดงวดแรก<input class="field" id="loan-first" type="date" required></label>
+  </div>
+  <label class="f">บันทึกเพิ่มเติม<textarea class="field" id="loan-note" placeholder="เช่น หลักประกัน ผู้ค้ำ เงื่อนไขพิเศษ"></textarea></label>
+  <label class="f" id="loan-files-wrap">แนบสัญญากู้ยืม (รูปหรือ PDF เลือกได้หลายไฟล์)<input class="field" id="loan-files" type="file" accept="image/*,application/pdf" multiple></label>
+  <div class="preview" id="loan-preview" aria-live="polite"></div>
+  <div class="err" id="loan-err" role="alert"></div>
+  <div class="dlg-foot"><button class="btn ghost" type="button" data-act="close-dlg">ยกเลิก</button><button class="btn primary" type="submit" id="loan-save">บันทึกสัญญา</button></div>
+</form></dialog>
+
+<dialog id="dlg-pay" aria-labelledby="pay-title"><form class="dlg" id="pay-form" novalidate>
+  <h2 id="pay-title">บันทึกการชำระ</h2>
+  <label class="f">สัญญา<select class="field" id="pay-loan"></select></label>
+  <div class="grid2">
+    <label class="f">ชำระงวดที่<select class="field" id="pay-no"></select></label>
+    <label class="f">วันที่โอนจริง<input class="field" id="pay-date" type="date" required></label>
+    <label class="f">จำนวนเงินที่โอน (บาท)<input class="field num" id="pay-amount" inputmode="decimal" autocomplete="off" required></label>
+    <label class="f">ในนี้เป็นดอกเบี้ย (บาท)<input class="field num" id="pay-interest" inputmode="decimal" autocomplete="off"></label>
+    <label class="f">ช่องทาง<select class="field" id="pay-method"><option>โอนผ่านธนาคาร</option><option>พร้อมเพย์</option><option>เงินสด</option><option>อื่น ๆ</option></select></label>
+    <label class="f">บันทึก (ไม่บังคับ)<input class="field" id="pay-note" autocomplete="off"></label>
+  </div>
+  <label class="f" id="pay-slip-wrap">แนบสลิปการโอนของงวดนี้ (รูปหรือ PDF)<input class="field" id="pay-slip" type="file" accept="image/*,application/pdf"></label>
+  <p class="note" id="pay-slip-none" style="margin:0" hidden>มุมมองนี้ยังแนบสลิปไม่ได้ บันทึกรายการไว้ก่อน แล้วกลับมาแนบสลิปทีหลังได้จากตารางผ่อนชำระ</p>
+  <div class="preview" id="pay-preview" aria-live="polite"></div>
+  <div class="err" id="pay-err" role="alert"></div>
+  <div class="dlg-foot"><button class="btn ghost" type="button" data-act="close-dlg">ยกเลิก</button><button class="btn primary" type="submit" id="pay-save">บันทึกการชำระ</button></div>
+</form></dialog>
+
+<dialog id="dlg-confirm" aria-labelledby="confirm-title"><div class="dlg">
+  <h2 id="confirm-title">ยืนยัน</h2><p id="confirm-text" style="margin:0"></p>
+  <div class="dlg-foot"><button class="btn ghost" type="button" data-act="close-dlg">ยกเลิก</button><button class="btn primary" type="button" id="confirm-ok">ยืนยัน</button></div>
+</div></dialog>
+
+<dialog id="dlg-file" aria-labelledby="file-title"><div class="dlg viewer">
+  <h2 id="file-title" style="overflow-wrap:anywhere">ไฟล์แนบ</h2><div id="file-body"></div>
+  <div class="dlg-foot"><a class="btn" id="file-open" target="_blank" rel="noopener">เปิดในแท็บใหม่</a><button class="btn primary" type="button" data-act="close-dlg">ปิด</button></div>
+</div></dialog>
+
+<dialog id="dlg-text" aria-labelledby="text-title"><div class="dlg">
+  <h2 id="text-title">คัดลอกข้อความ</h2><textarea class="field" id="text-body" rows="10" readonly></textarea>
+  <div class="dlg-foot"><button class="btn" type="button" data-act="copy-text">คัดลอก</button><button class="btn primary" type="button" data-act="close-dlg">ปิด</button></div>
+</div></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = new Intl.NumberFormat('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+const fmt = n => '฿' + nf.format(r2(n));
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'ล.' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'พ.' : String(Math.round(n));
+const num = v => { const x = parseFloat(String(v ?? '').replace(/[,\s฿]/g, '')); return isFinite(x) ? x : 0; };
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const todayISO = () => iso(new Date());
+const parseISO = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const addDays = (s, k) => { const d = parseISO(s); d.setDate(d.getDate() + k); return iso(d); };
+const addMonths = (s, k) => { const d = parseISO(s); const t = new Date(d.getFullYear(), d.getMonth() + k, 1); const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); t.setDate(Math.min(d.getDate(), last)); return iso(t); };
+const dfmt = s => s ? parseISO(s).toLocaleDateString('th-TH', {day: 'numeric', month: 'short', year: '2-digit'}) : '-';
+const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 864e5);
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const KIND = {lend: {label: 'ลูกหนี้', cls: 'in', verb: 'รับชำระ'}, borrow: {label: 'เจ้าหนี้', cls: 'out', verb: 'จ่ายชำระ'}};
+const MODE = {reducing: 'ลดต้นลดดอก', flat: 'ดอกเบี้ยคงที่', none: 'ไม่มีดอกเบี้ย'};
+let toastTimer;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3200); }
+
+/* ---------- loan maths ---------- */
+function schedule(loan) {
+  const n = Math.max(1, Math.round(loan.term) || 1), P = Number(loan.principal) || 0;
+  const r = loan.mode === 'none' ? 0 : (Number(loan.rate) || 0) / 100 / 12;
+  const rows = []; let bal = P;
+  const pmt = loan.mode === 'reducing' && r > 0 ? P * r / (1 - Math.pow(1 + r, -n)) : 0;
+  for (let i = 1; i <= n; i++) {
+    let interest, principal;
+    if (loan.mode === 'reducing' && r > 0) { interest = r2(bal * r); principal = r2(pmt - interest); }
+    else if (loan.mode === 'flat') { interest = r2(P * r); principal = r2(P / n); }
+    else { interest = 0; principal = r2(P / n); }
+    if (i === n) principal = r2(bal);
+    bal = r2(bal - principal);
+    rows.push({no: i, due: addMonths(loan.firstDue, i - 1), principal, interest, amount: r2(principal + interest)});
+  }
+  return rows;
+}
+function calc(loan) {
+  const rows = schedule(loan), pays = paymentsOf(loan.id), t = todayISO();
+  let paidP = 0, paidI = 0; const byNo = {}, intByNo = {};
+  for (const p of pays) { paidP += p.principal || 0; paidI += p.interest || 0; byNo[p.no] = (byNo[p.no] || 0) + (p.amount || 0); intByNo[p.no] = (intByNo[p.no] || 0) + (p.interest || 0); }
+  const outstanding = Math.max(0, r2(loan.principal - paidP));
+  const done = !!loan.closed || outstanding <= 0.009;
+  let next = null; const overdue = [];
+  for (const r of rows) {
+    r.paid = r2(byNo[r.no] || 0); r.left = Math.max(0, r2(r.amount - r.paid)); r.intLeft = Math.max(0, r2(r.interest - (intByNo[r.no] || 0)));
+    r.state = r.left <= 0.009 || done ? 'paid' : r.due < t ? 'late' : r.paid > 0 ? 'part' : 'due';
+    if (r.state !== 'paid') { if (!next) next = r; if (r.due < t) overdue.push(r); }
+  }
+  const totalI = r2(rows.reduce((a, r) => a + r.interest, 0));
+  return {rows, pays, paidP: r2(paidP), paidI: r2(paidI), outstanding, totalI, intLeft: done ? 0 : Math.max(0, r2(totalI - paidI)), next, overdue,
+    overdueSum: r2(overdue.reduce((a, r) => a + r.left, 0)), status: done ? 'closed' : overdue.length ? 'late' : 'active',
+    pct: loan.principal > 0 ? Math.min(100, Math.round(paidP / loan.principal * 100)) : 0};
+}
+function rowPill(r) {
+  const t = todayISO();
+  if (r.state === 'paid') return '<span class="pill good">ชำระแล้ว</span>';
+  if (r.state === 'late') return '<span class="pill crit">เกินกำหนด ' + daysBetween(r.due, t) + ' วัน</span>';
+  if (r.state === 'part') return '<span class="pill warn">ชำระบางส่วน</span>';
+  const d = daysBetween(t, r.due);
+  return d <= 7 ? '<span class="pill warn">' + (d === 0 ? 'ครบกำหนดวันนี้' : 'อีก ' + d + ' วัน') + '</span>' : '<span class="pill">รอชำระ</span>';
+}
+
+/* ---------- data store ---------- */
+const data = {loans: [], payments: []};
+const store = {mode: 'loading', ready: false, confirmed: false, slow: false, db: null, assets: null, downloads: null};
+const state = {view: 'overview', loanId: null, lf: 'all', hf: 'all'};
+const DEMO = buildDemo();
+const isDemo = () => store.ready && store.confirmed && data.loans.length === 0;
+const loans = () => isDemo() ? DEMO.loans : data.loans;
+const payments = () => isDemo() ? DEMO.payments : data.payments;
+const paymentsOf = id => payments().filter(p => p.loanId === id).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+const loanById = id => loans().find(l => l.id === id);
+
+function buildDemo() {
+  const t = todayISO(), L = [], P = [];
+  const mk = (loan, paidCount) => { L.push(loan); schedule(loan).slice(0, paidCount).forEach(r => P.push({id: 'dp' + P.length, loanId: loan.id, no: r.no, dueDate: r.due, date: r.due, amount: r.amount, interest: r.interest, principal: r.principal, method: 'โอนผ่านธนาคาร', note: '', slip: null, createdAt: 0})); };
+  mk({id: 'd1', kind: 'lend', name: 'สมชาย (ตัวอย่าง)', phone: '', principal: 60000, rate: 12, mode: 'reducing', term: 12, startDate: addMonths(t, -5), firstDue: addMonths(addDays(t, 5), -4), note: 'ยืมไปซ่อมรถ', files: [], closed: false}, 4);
+  mk({id: 'd2', kind: 'lend', name: 'ร้านป้าแดง (ตัวอย่าง)', phone: '', principal: 20000, rate: 0, mode: 'none', term: 4, startDate: addMonths(t, -2), firstDue: addMonths(addDays(t, -6), -1), note: '', files: [], closed: false}, 1);
+  mk({id: 'd3', kind: 'borrow', name: 'พี่นก (ตัวอย่าง)', phone: '', principal: 150000, rate: 6, mode: 'flat', term: 24, startDate: addMonths(t, -9), firstDue: addMonths(addDays(t, 12), -8), note: 'ยืมมาลงทุนร้าน', files: [], closed: false}, 8);
+  return {loans: L, payments: P};
+}
+function guardDemo() { if (isDemo()) { toast('นี่คือข้อมูลตัวอย่าง เพิ่มสัญญาของคุณเองก่อนนะครับ'); return true; } return false; }
+
+const CFG = window.DEBTBOOK_CONFIG || {};
+const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+const BUCKET = 'debtbook';
+let user = null;
+const plain = o => JSON.parse(JSON.stringify(o));
+async function put(name, obj) {
+  const {id, ...body} = plain(obj), row = {id, user_id: user.id, data: body, updated_at: new Date().toISOString()};
+  if (name === 'payments') row.loan_id = body.loanId;
+  const {error} = await sb.from('debtbook_' + name).upsert(row); if (error) throw error;
+  const i = data[name].findIndex(x => x.id === id); if (i >= 0) data[name][i] = {...body, id}; else data[name].push({...body, id});
+  render();
+}
+async function del(name, id) {
+  const {error} = await sb.from('debtbook_' + name).delete().eq('id', id); if (error) throw error;
+  data[name] = data[name].filter(x => x.id !== id); render();
+}
+function failMsg(e) { return navigator.onLine === false ? 'ออฟไลน์อยู่ ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง' : 'บันทึกไม่สำเร็จ ลองอีกครั้ง'; }
+async function loadAll() {
+  store.mode = 'cloud'; store.ready = store.confirmed = false; render();
+  const [a, b] = await Promise.all([sb.from('debtbook_loans').select('id,data'), sb.from('debtbook_payments').select('id,data')]);
+  if (a.error || b.error) { store.mode = 'error'; store.slow = true; render(); return; }
+  data.loans = a.data.map(r => ({...r.data, id: r.id})); data.payments = b.data.map(r => ({...r.data, id: r.id}));
+  store.ready = store.confirmed = true; store.slow = false; render();
+}
+function showAuth(kind) {
+  $('app').hidden = true; $('auth').hidden = false; const cfg = kind === 'config';
+  $('auth-email-wrap').hidden = $('auth-pass-wrap').hidden = $('auth-actions').hidden = cfg;
+  if (cfg) $('auth-msg').textContent = 'ยังไม่ได้ตั้งค่าฐานข้อมูล ใส่ Project URL และ anon key ของ Supabase ในไฟล์ config.js ก่อน (ดูขั้นตอนใน README)';
+}
+function hideAuth() { $('auth').hidden = true; $('app').hidden = false; $('auth-pass').value = ''; }
+function setUser(u) {
+  if ((u && u.id) === (user && user.id)) return;
+  user = u || null;
+  if (user) { hideAuth(); setTimeout(loadAll, 0); } else { data.loans = []; data.payments = []; showAuth('login'); }
+}
+async function initStore() {
+  if (!sb) { showAuth('config'); return; }
+  store.assets = true;
+  sb.auth.onAuthStateChange((ev, session) => setUser(session ? session.user : null));
+  const {data: d} = await sb.auth.getSession();
+  if (d && d.session) setUser(d.session.user); else if (!user) showAuth('login');
+}
+async function authSubmit(signup) {
+  const email = $('auth-email').value.trim(), password = $('auth-pass').value, err = $('auth-err');
+  if (!email || password.length < 6) { err.textContent = 'กรอกอีเมล และรหัสผ่านอย่างน้อย 6 ตัว'; return; }
+  err.textContent = ''; $('auth-login').disabled = $('auth-signup').disabled = true;
+  try {
+    const res = signup ? await sb.auth.signUp({email, password, options: {emailRedirectTo: location.origin + location.pathname}}) : await sb.auth.signInWithPassword({email, password});
+    if (res.error) err.textContent = signup ? 'สมัครไม่สำเร็จ: ' + res.error.message : 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+    else if (signup && !res.data.session) $('auth-msg').textContent = 'ส่งอีเมลยืนยันไปที่ ' + email + ' แล้ว กดลิงก์ในอีเมล แล้วกลับมาเข้าสู่ระบบ';
+  } catch (e) { err.textContent = 'เชื่อมต่อไม่ได้ ลองอีกครั้ง'; }
+  $('auth-login').disabled = $('auth-signup').disabled = false;
+}
+$('auth-form').addEventListener('submit', e => { e.preventDefault(); authSubmit(false); });
+$('auth-signup').addEventListener('click', () => authSubmit(true));
+
+/* ---------- files ---------- */
+async function shrink(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 700 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+    return blob && blob.size < file.size ? blob : file;
+  } catch (e) { return file; }
+}
+async function uploadFile(file) {
+  const blob = await shrink(file), type = blob.type || file.type || 'application/octet-stream';
+  const ext = type === 'image/jpeg' ? '.jpg' : type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : type === 'application/pdf' ? '.pdf' : '';
+  const path = user.id + '/' + newId('f') + ext;
+  const {error} = await sb.storage.from(BUCKET).upload(path, blob, {contentType: type});
+  if (error) throw {message: 'อัปโหลดไม่สำเร็จ: ' + error.message};
+  return {id: path, name: file.name, type, size: blob.size};
+}
+async function removeAsset(f) { if (f && f.id) { try { await sb.storage.from(BUCKET).remove([f.id]); } catch (e) {} } }
+const isImg = f => /^image\//.test(f.type || '');
+const slipView = (f, text) => '<button class="btn sm" type="button" data-act="view-file" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '" data-type="' + esc(f.type) + '">' + text + '</button>';
+const slipAdd = (payId, text) => store.assets && !isDemo() ? '<label class="btn sm">' + text + '<input type="file" class="slip-add" data-pay="' + esc(payId) + '" accept="image/*,application/pdf" hidden></label>' : '';
+function fileChip(f, delAct, ownerId) {
+  const thumb = '<span class="thumb">' + (isImg(f) ? 'รูป' : 'PDF') + '</span>';
+  return '<span class="file"><button class="open" type="button" data-act="view-file" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '" data-type="' + esc(f.type) + '">' + thumb + '<span class="fn">' + esc(f.name) + '</span></button>' +
+    (delAct ? '<button class="x" type="button" aria-label="ลบไฟล์ ' + esc(f.name) + '" data-act="' + delAct + '" data-id="' + esc(f.id) + '" data-owner="' + esc(ownerId) + '">×</button>' : '') + '</span>';
+}
+
+/* ---------- render ---------- */
+function render() {
+  const VIEWS = ['overview', 'contracts', 'history', 'more'];
+  for (const v of VIEWS) $('v-' + v).hidden = v !== state.view;
+  document.querySelectorAll('.tab').forEach(b => b.dataset.view === state.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const chip = $('sync'), ct = $('sync-text');
+  chip.className = 'chip ' + (store.mode === 'cloud' && store.confirmed ? 'ok' : store.mode === 'error' ? 'bad' : 'wait');
+  ct.textContent = store.mode === 'cloud' && store.confirmed ? 'บันทึกอัตโนมัติ' : store.mode === 'error' ? 'เชื่อมต่อไม่ได้' : 'กำลังโหลด';
+  $('demo-banner').hidden = !isDemo();
+  $('slow-banner').hidden = !store.slow;
+  $('loan-files-wrap').hidden = $('pay-slip-wrap').hidden = !store.assets;
+  $('pay-slip-none').hidden = !!store.assets || store.mode === 'loading';
+  if (state.view === 'overview') renderOverview();
+  if (state.view === 'contracts') renderContracts();
+  if (state.view === 'history') renderHistory();
+  if (state.view === 'more') { $('more-user').textContent = user ? 'เข้าสู่ระบบด้วย ' + user.email : ''; $('more-storage').textContent = 'ข้อมูลสัญญาและรายการโอนเก็บในฐานข้อมูล Supabase ของคุณ ไฟล์สัญญาและสลิปเก็บใน Supabase Storage แบบส่วนตัว แต่ละบัญชีเห็นเฉพาะข้อมูลของตัวเอง เปิดจากเครื่องไหนก็เห็นข้อมูลชุดเดียวกัน'; }
+}
+const loading = () => '<div class="empty">' + (store.slow ? 'ยังเชื่อมต่อที่เก็บข้อมูลไม่ได้' : 'กำลังโหลดข้อมูล') + '</div>';
+
+function payRow(p, withLoan) {
+  const l = loanById(p.loanId); if (!l) return '';
+  const k = KIND[l.kind];
+  return '<div class="row"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc((l.name || '?').trim().charAt(0)) + '</span><div class="grow"><div class="t1">' + (withLoan ? esc(l.name) + ' · ' : '') + (p.no ? 'งวดที่ ' + p.no : 'ชำระเพิ่มนอกงวด') + '</div>' +
+    '<div class="t2">โอน ' + dfmt(p.date) + (p.dueDate ? ' · ครบกำหนด ' + dfmt(p.dueDate) : '') + ' · ' + esc(p.method || '') + '<br>เงินต้น ' + fmt(p.principal) + ' · ดอกเบี้ย ' + fmt(p.interest) + (p.note ? ' · ' + esc(p.note) : '') + '</div></div>' +
+    '<div style="display:grid;gap:4px;justify-items:end"><span class="amt num ' + k.cls + '">' + (l.kind === 'lend' ? '+' : '−') + fmt(p.amount) + '</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
+    (p.slip ? slipView(p.slip, 'ดูสลิป') + slipAdd(p.id, 'เปลี่ยนสลิป') : slipAdd(p.id, 'แนบสลิป')) +
+    '<button class="btn sm ghost danger" type="button" data-act="del-pay" data-id="' + esc(p.id) + '" aria-label="ลบรายการชำระนี้">ลบ</button></span></div></div>';
+}
+
+function renderOverview() {
+  if (!store.ready) { $('ov-upcoming').innerHTML = $('ov-recent').innerHTML = loading(); return; }
+  const t = todayISO(), sum = {lend: {out: 0, n: 0, i: 0, ir: 0}, borrow: {out: 0, n: 0, i: 0, ir: 0}};
+  const follow = []; let lateN = 0, lateSum = 0, soonN = 0, soonSum = 0;
+  for (const l of loans()) {
+    const c = calc(l), s = sum[l.kind] || sum.lend;
+    s.i += c.paidI; if (c.status !== 'closed') { s.out += c.outstanding; s.n++; s.ir += c.intLeft; }
+    for (const r of c.rows) { if (r.state === 'paid') continue; const d = daysBetween(t, r.due);
+      if (d < 0) { lateN++; lateSum += r.left; follow.push({l, r}); } else if (d <= 30) { if (d <= 7) { soonN++; soonSum += r.left; } follow.push({l, r}); } }
+  }
+  const net = r2(sum.lend.out - sum.borrow.out);
+  $('ov-net').textContent = (net < 0 ? '−' : '') + fmt(Math.abs(net));
+  $('ov-net-sub').textContent = net >= 0 ? 'คุณมีเงินรอรับคืนมากกว่าที่ต้องจ่าย' : 'คุณมีหนี้ที่ต้องจ่ายมากกว่าเงินรอรับคืน';
+  $('ov-in').textContent = fmt(sum.lend.out); $('ov-in-n').textContent = sum.lend.n + ' สัญญา'; $('ov-in-i').textContent = fmt(sum.lend.i); $('ov-in-ir').textContent = fmt(sum.lend.ir);
+  $('ov-out').textContent = fmt(sum.borrow.out); $('ov-out-n').textContent = sum.borrow.n + ' สัญญา'; $('ov-out-i').textContent = fmt(sum.borrow.i); $('ov-out-ir').textContent = fmt(sum.borrow.ir);
+  $('ov-alerts').innerHTML = '<div class="alert ' + (lateN ? 'crit' : '') + '"><div class="n num">' + lateN + ' งวด</div><div class="t">เกินกำหนด' + (lateN ? ' รวม ' + fmt(lateSum) : '') + '</div></div>' +
+    '<div class="alert ' + (soonN ? 'warn' : '') + '"><div class="n num">' + soonN + ' งวด</div><div class="t">ครบกำหนดใน 7 วัน' + (soonN ? ' รวม ' + fmt(soonSum) : '') + '</div></div>';
+  follow.sort((a, b) => a.r.due < b.r.due ? -1 : 1);
+  $('ov-upcoming').innerHTML = follow.length ? follow.slice(0, 8).map(({l, r}) => '<div class="row"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><div class="grow"><div class="t1">' + esc(l.name) + ' <span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span></div><div class="t2">งวดที่ ' + r.no + ' · ครบกำหนด ' + dfmt(r.due) + ' ' + rowPill(r) + '</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="amt num">' + fmt(r.left) + '</span><button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + KIND[l.kind].verb + '</button></div></div>').join('') : '<div class="empty">ไม่มีงวดที่เกินกำหนดหรือครบกำหนดใน 30 วัน</div>';
+  // chart
+  const months = []; const base = new Date(); for (let i = 5; i >= 0; i--) { const d = new Date(base.getFullYear(), base.getMonth() - i, 1); months.push({key: iso(d).slice(0, 7), label: d.toLocaleDateString('th-TH', {month: 'short'}), in: 0, out: 0}); }
+  for (const p of payments()) { const m = months.find(x => x.key === String(p.date).slice(0, 7)), l = loanById(p.loanId); if (m && l) m[l.kind === 'lend' ? 'in' : 'out'] += p.amount || 0; }
+  const max = Math.max(1, ...months.map(m => Math.max(m.in, m.out)));
+  $('ov-chart').innerHTML = months.map(m => '<div class="mcol"><div class="bar" style="height:' + (m.in / max * 100) + '%" title="รับชำระ ' + esc(fmt(m.in)) + '">' + (m.in ? '<span>' + short(m.in) + '</span>' : '') + '</div><div class="bar out" style="height:' + (m.out / max * 100) + '%" title="จ่ายชำระ ' + esc(fmt(m.out)) + '">' + (m.out ? '<span>' + short(m.out) + '</span>' : '') + '</div></div>').join('');
+  $('ov-chart-labels').innerHTML = months.map(m => '<span>' + esc(m.label) + '</span>').join('');
+  const recent = payments().slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
+  $('ov-recent').innerHTML = recent.length ? recent.map(p => payRow(p, true)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>';
+}
+
+function renderContracts() {
+  const l = state.loanId && loanById(state.loanId);
+  $('c-list').hidden = !!l; $('c-detail').hidden = !l;
+  if (l) return renderDetail(l);
+  state.loanId = null;
+  document.querySelectorAll('[data-act="lf"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.lf)));
+  if (!store.ready) { $('loan-list').innerHTML = loading(); return; }
+  const q = $('loan-search').value.trim().toLowerCase();
+  const order = {late: 0, active: 1, closed: 2};
+  const list = loans().filter(x => (state.lf === 'all' || x.kind === state.lf) && (!q || (x.name || '').toLowerCase().includes(q))).map(x => ({l: x, c: calc(x)})).sort((a, b) => order[a.c.status] - order[b.c.status] || (a.l.name > b.l.name ? 1 : -1));
+  $('loan-list').innerHTML = list.length ? list.map(({l, c}) => {
+    const st = c.status === 'closed' ? '<span class="pill good">ปิดสัญญาแล้ว</span>' : c.status === 'late' ? '<span class="pill crit">ค้าง ' + c.overdue.length + ' งวด</span>' : '<span class="pill">ปกติ</span>';
+    return '<button class="card loan" type="button" data-act="open-loan" data-id="' + esc(l.id) + '"><span class="head"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="name">' + esc(l.name) + '</span><br><span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span> ' + st + '</span></span>' +
+      '<span><span class="note">เงินต้นคงเหลือ</span><br><span class="out-amt num">' + fmt(c.outstanding) + '</span></span><span class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '"><i style="width:' + c.pct + '%"></i></span>' +
+      '<span class="meta"><span>คืนแล้ว ' + c.pct + '% ของ ' + fmt(l.principal) + '</span><span>' + (c.next ? 'งวดถัดไป ' + dfmt(c.next.due) : 'ไม่มีงวดค้าง') + '</span></span></button>';
+  }).join('') : '<div class="empty">ไม่พบสัญญา</div>';
+}
+
+function renderDetail(l) {
+  const c = calc(l), k = KIND[l.kind], files = l.files || [];
+  const st = c.status === 'closed' ? '<span class="pill good">ปิดสัญญาแล้ว</span>' : c.status === 'late' ? '<span class="pill crit">ค้าง ' + c.overdue.length + ' งวด รวม ' + fmt(c.overdueSum) + '</span>' : '<span class="pill">ปกติ</span>';
+  $('c-detail').innerHTML = '<div><button class="back" type="button" data-act="back">‹ กลับไปรายการสัญญา</button></div>' +
+    '<div class="card"><div class="dhead"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><div><h2>' + esc(l.name) + '</h2><span class="pill ' + k.cls + '">' + k.label + '</span> ' + st + (l.phone ? ' <span class="note">' + esc(l.phone) + '</span>' : '') + '</div></div>' +
+    '<div style="margin-top:14px"><div class="note">เงินต้นคงเหลือ</div><div class="dbig num">' + fmt(c.outstanding) + '</div><div class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '" style="margin-top:8px"><i style="width:' + c.pct + '%"></i></div><div class="meta" style="margin-top:4px"><span>คืนเงินต้นแล้ว ' + fmt(c.paidP) + ' (' + c.pct + '%)</span><span>จากเงินต้น ' + fmt(l.principal) + '</span></div></div>' +
+    '<div class="stats"><div class="stat"><div class="l">ดอกเบี้ย</div><div class="v">' + (l.mode === 'none' ? 'ไม่มี' : esc(String(l.rate)) + '% ต่อปี · ' + MODE[l.mode]) + '</div></div>' +
+    '<div class="stat"><div class="l">ดอกเบี้ยชำระแล้ว</div><div class="v num">' + fmt(c.paidI) + '</div></div><div class="stat"><div class="l">ดอกเบี้ยคงเหลือตามสัญญา</div><div class="v num">' + fmt(c.intLeft) + '</div></div>' +
+    '<div class="stat"><div class="l">ค่างวด</div><div class="v num">' + fmt(c.rows[0].amount) + ' × ' + c.rows.length + ' งวด</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.no + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
+    (l.note ? '<p class="note" style="margin:12px 0 0">' + esc(l.note) + '</p>' : '') +
+    '<div class="actions"><button class="btn primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '">' + k.verb + '</button><button class="btn" type="button" data-act="summary" data-id="' + esc(l.id) + '">คัดลอกสรุปยอด</button><button class="btn" type="button" data-act="edit-loan" data-id="' + esc(l.id) + '">แก้ไข</button><button class="btn" type="button" data-act="toggle-close" data-id="' + esc(l.id) + '">' + (l.closed ? 'เปิดสัญญาอีกครั้ง' : 'ปิดสัญญา') + '</button><button class="btn ghost danger" type="button" data-act="del-loan" data-id="' + esc(l.id) + '">ลบสัญญา</button></div></div>' +
+    '<div class="card"><h2>เอกสารสัญญากู้ยืม</h2><div class="files">' + (files.length ? files.map(f => fileChip(f, 'del-contract', l.id)).join('') : '<span class="empty">ยังไม่มีไฟล์สัญญา</span>') + '</div>' +
+    (store.assets ? '<div class="actions"><label class="btn sm">+ อัปโหลดสัญญา<input type="file" id="contract-add" data-loan="' + esc(l.id) + '" accept="image/*,application/pdf" multiple hidden></label></div>' : '<p class="note" style="margin:10px 0 0">มุมมองนี้ยังแนบไฟล์ไม่ได้</p>') + '</div>' +
+    '<div class="card"><h2>ตารางผ่อนชำระ</h2><div class="scroll"><table><thead><tr><th>งวด</th><th>วันครบกำหนด</th><th>ค่างวด</th><th>เงินต้น</th><th>ดอกเบี้ย</th><th>ชำระแล้ว</th><th>สถานะ</th><th>สลิป</th><th></th></tr></thead><tbody>' +
+    c.rows.map(r => '<tr><td class="num">' + r.no + '</td><td>' + dfmt(r.due) + '</td><td class="num">' + fmt(r.amount) + '</td><td class="num">' + fmt(r.principal) + '</td><td class="num">' + fmt(r.interest) + '</td><td class="num">' + fmt(r.paid) + '</td><td>' + rowPill(r) + '</td><td>' + (c.pays.filter(p => p.no === r.no).map(p => p.slip ? slipView(p.slip, 'ดูสลิป') : slipAdd(p.id, 'แนบสลิป')).join(' ') || '<span class="note">-</span>') + '</td><td>' + (r.state === 'paid' ? '' : '<button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">ชำระ</button>') + '</td></tr>').join('') + '</tbody></table></div></div>' +
+    '<div class="card"><h2>ประวัติการโอนของสัญญานี้</h2><div class="rows">' + (c.pays.length ? c.pays.slice().reverse().map(p => payRow(p, false)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>') + '</div></div>';
+}
+
+function historyList() {
+  const q = $('hist-search').value.trim().toLowerCase();
+  return payments().map(p => ({p, l: loanById(p.loanId)})).filter(x => x.l && (state.hf === 'all' || x.l.kind === state.hf) && (!q || (x.l.name + ' ' + (x.p.note || '')).toLowerCase().includes(q)))
+    .sort((a, b) => a.p.date < b.p.date ? 1 : a.p.date > b.p.date ? -1 : (b.p.createdAt || 0) - (a.p.createdAt || 0));
+}
+function renderHistory() {
+  document.querySelectorAll('[data-act="hf"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.hf)));
+  if (!store.ready) { $('hist-list').innerHTML = loading(); return; }
+  const list = historyList(); let inn = 0, out = 0; for (const x of list) x.l.kind === 'lend' ? inn += x.p.amount : out += x.p.amount;
+  $('hist-title').textContent = 'ประวัติการโอน ' + list.length + ' รายการ';
+  $('hist-sum').textContent = 'รับ ' + fmt(inn) + ' · จ่าย ' + fmt(out);
+  $('hist-list').innerHTML = list.length ? list.map(x => payRow(x.p, true)).join('') : '<div class="empty">ไม่พบรายการ</div>';
+}
+
+/* ---------- dialogs ---------- */
+function openDlg(id) { const d = $(id); if (!d.open) d.showModal(); }
+function closeDlgs() { document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
+let confirmFn = null;
+function ask(title, text, okLabel, fn) { $('confirm-title').textContent = title; $('confirm-text').textContent = text; $('confirm-ok').textContent = okLabel; confirmFn = fn; openDlg('dlg-confirm'); }
+$('confirm-ok').addEventListener('click', async () => { const fn = confirmFn; confirmFn = null; $('dlg-confirm').close(); if (fn) { try { await fn(); } catch (e) { toast(failMsg(e)); } } });
+
+let editingLoan = null;
+function openLoanForm(l) {
+  editingLoan = l || null; const t = todayISO();
+  $('loan-title').textContent = l ? 'แก้ไขสัญญา' : 'เพิ่มสัญญา';
+  $('loan-kind-lend').checked = !l || l.kind === 'lend'; $('loan-kind-borrow').checked = !!l && l.kind === 'borrow';
+  $('loan-name').value = l ? l.name : ''; $('loan-phone').value = l ? l.phone || '' : '';
+  $('loan-principal').value = l ? l.principal : ''; $('loan-rate').value = l ? l.rate : '0';
+  $('loan-mode').value = l ? l.mode : 'reducing'; $('loan-term').value = l ? l.term : '12';
+  $('loan-start').value = l ? l.startDate : t; $('loan-first').value = l ? l.firstDue : addMonths(t, 1);
+  $('loan-note').value = l ? l.note || '' : ''; $('loan-files').value = ''; $('loan-err').textContent = '';
+  loanPreview(); openDlg('dlg-loan');
+}
+function readLoanForm() {
+  return {kind: $('loan-kind-borrow').checked ? 'borrow' : 'lend', name: $('loan-name').value.trim(), phone: $('loan-phone').value.trim(), principal: r2(num($('loan-principal').value)), rate: num($('loan-rate').value),
+    mode: $('loan-mode').value, term: Math.max(1, Math.round(num($('loan-term').value)) || 1), startDate: $('loan-start').value, firstDue: $('loan-first').value, note: $('loan-note').value.trim()};
+}
+function loanPreview() {
+  const f = readLoanForm(), box = $('loan-preview');
+  if (!(f.principal > 0) || !f.firstDue) { box.innerHTML = '<span class="note">กรอกเงินต้นและวันครบกำหนดงวดแรก เพื่อดูค่างวดโดยประมาณ</span>'; return; }
+  const rows = schedule(f), totalI = rows.reduce((a, r) => a + r.interest, 0);
+  box.innerHTML = '<span>ค่างวด <b class="num">' + fmt(rows[0].amount) + '</b> ต่อเดือน × ' + rows.length + ' งวด</span><span>ดอกเบี้ยรวม <b class="num">' + fmt(totalI) + '</b> · ยอดชำระทั้งหมด <b class="num">' + fmt(f.principal + totalI) + '</b></span><span class="note">งวดสุดท้ายครบกำหนด ' + dfmt(rows[rows.length - 1].due) + '</span>' +
+    (f.mode !== 'none' && f.rate > 15 ? '<span class="w">ดอกเบี้ยเกิน 15% ต่อปี สูงกว่าเพดานที่กฎหมายกำหนดสำหรับการกู้ยืมระหว่างบุคคล (ป.พ.พ. มาตรา 654) ควรตรวจสอบก่อนทำสัญญา</span>' : '');
+}
+$('loan-form').addEventListener('input', loanPreview);
+$('loan-form').addEventListener('submit', async e => {
+  e.preventDefault(); const f = readLoanForm(), err = $('loan-err'), btn = $('loan-save');
+  if (!f.name) return err.textContent = 'กรอกชื่อคู่สัญญา';
+  if (!(f.principal > 0)) return err.textContent = 'กรอกเงินต้นเป็นตัวเลขมากกว่า 0';
+  if (f.rate < 0) return err.textContent = 'ดอกเบี้ยต้องไม่ติดลบ';
+  if (!f.startDate || !f.firstDue) return err.textContent = 'เลือกวันที่ทำสัญญาและวันครบกำหนดงวดแรก';
+  err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังบันทึก';
+  try {
+    const files = editingLoan ? (editingLoan.files || []).slice() : [];
+    for (const file of $('loan-files').files) files.push(await uploadFile(file));
+    const loan = {...f, files, closed: editingLoan ? !!editingLoan.closed : false, createdAt: editingLoan ? editingLoan.createdAt || Date.now() : Date.now(), id: editingLoan ? editingLoan.id : newId('l')};
+    await put('loans', loan);
+    $('dlg-loan').close(); toast('บันทึกสัญญาแล้ว'); if (!editingLoan) go('contracts', loan.id);
+  } catch (ex) { err.textContent = ex && ex.message && !ex.code ? ex.message : failMsg(ex); }
+  btn.disabled = false; btn.textContent = 'บันทึกสัญญา';
+});
+
+let payInterestTouched = false;
+function openPayForm(loanId, no) {
+  if (guardDemo()) return;
+  const open = data.loans.filter(l => calc(l).status !== 'closed' || l.id === loanId);
+  if (!open.length) { toast('ยังไม่มีสัญญาที่เปิดอยู่'); return; }
+  $('pay-loan').innerHTML = open.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + ' · ' + KIND[l.kind].label + '</option>').join('');
+  if (loanId) $('pay-loan').value = loanId;
+  $('pay-date').value = todayISO(); $('pay-note').value = ''; $('pay-slip').value = ''; $('pay-err').textContent = '';
+  fillPayNo(no); openDlg('dlg-pay');
+}
+function fillPayNo(no) {
+  const l = loanById($('pay-loan').value); if (!l) return; const c = calc(l);
+  $('pay-title').textContent = l.kind === 'lend' ? 'บันทึกรับชำระ' : 'บันทึกจ่ายชำระ';
+  $('pay-no').innerHTML = c.rows.filter(r => r.state !== 'paid').map(r => '<option value="' + r.no + '">งวดที่ ' + r.no + ' · ครบกำหนด ' + esc(dfmt(r.due)) + '</option>').join('') + '<option value="0">ชำระเพิ่มนอกงวด (ตัดเงินต้น)</option>';
+  if (no && c.rows.some(r => r.no === Number(no) && r.state !== 'paid')) $('pay-no').value = String(no);
+  payDefaults();
+}
+function payRowSel() { const l = loanById($('pay-loan').value), c = l && calc(l), no = Number($('pay-no').value); return {l, c, no, r: c && c.rows.find(x => x.no === no)}; }
+function payDefaults() { const {r} = payRowSel(); payInterestTouched = false; $('pay-amount').value = r ? r.left.toFixed(2) : ''; paySplit(); }
+function paySplit() {
+  const {c, r} = payRowSel(), amount = r2(num($('pay-amount').value));
+  if (!payInterestTouched) $('pay-interest').value = (r ? Math.min(amount, r.intLeft) : 0).toFixed(2);
+  const interest = r2(num($('pay-interest').value)), principal = r2(amount - interest);
+  $('pay-preview').innerHTML = (r ? '<span>งวดที่ ' + r.no + ' ครบกำหนด <b>' + esc(dfmt(r.due)) + '</b> · ค้างชำระ <b class="num">' + fmt(r.left) + '</b></span>' : '<span>ชำระเพิ่มนอกงวด</span>') +
+    '<span>ตัดเงินต้น <b class="num">' + fmt(Math.max(0, principal)) + '</b> · ดอกเบี้ย <b class="num">' + fmt(interest) + '</b></span>' + (c ? '<span class="note">เงินต้นคงเหลือหลังรายการนี้ ' + fmt(Math.max(0, c.outstanding - Math.max(0, principal))) + '</span>' : '');
+}
+$('pay-loan').addEventListener('change', () => fillPayNo());
+$('pay-no').addEventListener('change', payDefaults);
+$('pay-amount').addEventListener('input', paySplit);
+$('pay-interest').addEventListener('input', () => { payInterestTouched = true; paySplit(); });
+$('pay-form').addEventListener('submit', async e => {
+  e.preventDefault(); const {l, r, no} = payRowSel(), err = $('pay-err'), btn = $('pay-save');
+  const amount = r2(num($('pay-amount').value)), interest = r2(num($('pay-interest').value));
+  if (!l) return err.textContent = 'เลือกสัญญา';
+  if (!(amount > 0)) return err.textContent = 'กรอกจำนวนเงินที่โอนมากกว่า 0';
+  if (interest < 0 || interest > amount) return err.textContent = 'ดอกเบี้ยต้องอยู่ระหว่าง 0 ถึงจำนวนเงินที่โอน';
+  if (!$('pay-date').value) return err.textContent = 'เลือกวันที่โอน';
+  err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังบันทึก';
+  try {
+    const file = $('pay-slip').files[0], slip = file ? await uploadFile(file) : null;
+    await put('payments', {id: newId('p'), loanId: l.id, no, dueDate: r ? r.due : '', date: $('pay-date').value, amount, interest, principal: r2(amount - interest), method: $('pay-method').value, note: $('pay-note').value.trim(), slip, createdAt: Date.now()});
+    $('dlg-pay').close(); toast('บันทึกการชำระแล้ว');
+  } catch (ex) { err.textContent = ex && ex.message && !ex.code ? ex.message : failMsg(ex); }
+  btn.disabled = false; btn.textContent = 'บันทึกการชำระ';
+});
+
+async function viewFile(id, name, type) {
+  const {data: d, error} = await sb.storage.from(BUCKET).createSignedUrl(id, 3600);
+  if (error || !d) { toast('เปิดไฟล์ไม่ได้ ลองอีกครั้ง'); return; }
+  const url = d.signedUrl, body = $('file-body'); $('file-title').textContent = name || 'ไฟล์แนบ'; body.textContent = '';
+  if (/^image\//.test(type || '')) { const img = document.createElement('img'); img.src = url; img.alt = name || 'ไฟล์แนบ'; body.appendChild(img); }
+  else { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'ไฟล์นี้เป็นเอกสาร กดเปิดในแท็บใหม่เพื่อดู'; body.appendChild(p); }
+  $('file-open').href = url; openDlg('dlg-file');
+}
+function showText(title, text) { $('text-title').textContent = title; $('text-body').value = text; openDlg('dlg-text'); }
+function summaryText(l) {
+  const c = calc(l);
+  return ['สรุปยอด ' + l.name + ' (ณ ' + dfmt(todayISO()) + ')', 'เงินต้นตามสัญญา ' + fmt(l.principal), 'ชำระเงินต้นแล้ว ' + fmt(c.paidP) + ' · ดอกเบี้ยแล้ว ' + fmt(c.paidI), 'เงินต้นคงเหลือ ' + fmt(c.outstanding),
+    c.overdue.length ? 'ค้างชำระ ' + c.overdue.length + ' งวด รวม ' + fmt(c.overdueSum) : '', c.next ? 'งวดถัดไป งวดที่ ' + c.next.no + ' ครบกำหนด ' + dfmt(c.next.due) + ' ยอด ' + fmt(c.next.left) : 'ไม่มีงวดค้างชำระ'].filter(Boolean).join('\n');
+}
+const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && isNaN(Number(s))) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+function saveFile(filename, text) {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); toast('ดาวน์โหลดไฟล์แล้ว');
+}
+
+/* ---------- actions ---------- */
+function go(view, loanId) { state.view = view; state.loanId = loanId || null; if (location.hash.slice(1) !== view) { try { location.hash = view; } catch (e) {} } render(); window.scrollTo(0, 0); }
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['overview', 'contracts', 'history', 'more'].includes(v) && v !== state.view) { state.view = v; state.loanId = null; render(); } });
+$('loan-search').addEventListener('input', renderContracts);
+$('hist-search').addEventListener('input', renderHistory);
+document.addEventListener('change', async e => {
+  if (e.target.classList.contains('slip-add')) {
+    const p = data.payments.find(x => x.id === e.target.dataset.pay), file = e.target.files[0]; if (!p || !file) return;
+    toast('กำลังอัปโหลดสลิป');
+    try { const old = p.slip, slip = await uploadFile(file); await put('payments', {...p, slip}); await removeAsset(old); toast('แนบสลิปแล้ว'); }
+    catch (ex) { toast((ex && ex.message) || 'อัปโหลดสลิปไม่สำเร็จ'); }
+    return;
+  }
+  if (e.target.id !== 'contract-add') return;
+  const l = data.loans.find(x => x.id === e.target.dataset.loan); if (!l || guardDemo()) return;
+  toast('กำลังอัปโหลด');
+  try { const files = (l.files || []).slice(); for (const f of e.target.files) files.push(await uploadFile(f)); await put('loans', {...l, files}); toast('อัปโหลดสัญญาแล้ว'); }
+  catch (ex) { toast(ex && ex.message && !ex.code ? ex.message : (ex && ex.message) || 'อัปโหลดไม่สำเร็จ'); }
+});
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act, id = el.dataset.id;
+  try {
+    if (a === 'nav') go(el.dataset.view);
+    else if (a === 'close-dlg') el.closest('dialog').close();
+    else if (a === 'new-loan') openLoanForm(null);
+    else if (a === 'logout') ask('ออกจากระบบ', 'ออกจากระบบบนเครื่องนี้ ข้อมูลยังอยู่ครบในบัญชีของคุณ', 'ออกจากระบบ', async () => { await sb.auth.signOut(); });
+    else if (a === 'open-loan') go('contracts', id);
+    else if (a === 'back') go('contracts');
+    else if (a === 'lf') { state.lf = el.dataset.v; renderContracts(); }
+    else if (a === 'hf') { state.hf = el.dataset.v; renderHistory(); }
+    else if (a === 'pay') openPayForm(el.dataset.loan, el.dataset.no);
+    else if (a === 'view-file') viewFile(id, el.dataset.name, el.dataset.type);
+    else if (a === 'summary') { const text = summaryText(loanById(id)); try { await navigator.clipboard.writeText(text); toast('คัดลอกสรุปยอดแล้ว'); } catch (x) { showText('สรุปยอด', text); } }
+    else if (a === 'copy-text') { try { await navigator.clipboard.writeText($('text-body').value); toast('คัดลอกแล้ว'); } catch (x) { $('text-body').select(); toast('เลือกข้อความแล้ว กดคัดลอกจากคีย์บอร์ด'); } }
+    else if (a === 'edit-loan') { if (!guardDemo()) openLoanForm(loanById(id)); }
+    else if (a === 'toggle-close') { if (guardDemo()) return; const l = loanById(id); await put('loans', {...l, closed: !l.closed}); toast(l.closed ? 'เปิดสัญญาอีกครั้งแล้ว' : 'ปิดสัญญาแล้ว'); }
+    else if (a === 'del-loan') { if (guardDemo()) return; const l = loanById(id), pays = paymentsOf(id);
+      ask('ลบสัญญานี้', 'ลบสัญญาของ ' + l.name + ' พร้อมรายการโอน ' + pays.length + ' รายการ และไฟล์แนบทั้งหมด ลบแล้วกู้คืนไม่ได้', 'ลบสัญญา', async () => {
+        for (const p of pays) { await removeAsset(p.slip); await del('payments', p.id); } for (const f of l.files || []) await removeAsset(f); await del('loans', id); go('contracts'); toast('ลบสัญญาแล้ว'); }); }
+    else if (a === 'del-pay') { if (guardDemo()) return; const p = data.payments.find(x => x.id === id); if (!p) return;
+      ask('ลบรายการโอน', 'ลบรายการ ' + fmt(p.amount) + ' วันที่ ' + dfmt(p.date) + ' พร้อมสลิป ลบแล้วกู้คืนไม่ได้', 'ลบรายการ', async () => { await removeAsset(p.slip); await del('payments', id); toast('ลบรายการแล้ว'); }); }
+    else if (a === 'del-contract') { if (guardDemo()) return; const l = loanById(el.dataset.owner), f = l && (l.files || []).find(x => x.id === id); if (!f) return;
+      ask('ลบไฟล์สัญญา', 'ลบไฟล์ ' + f.name + ' ลบแล้วกู้คืนไม่ได้', 'ลบไฟล์', async () => { await put('loans', {...l, files: l.files.filter(x => x.id !== id)}); await removeAsset(f); toast('ลบไฟล์แล้ว'); }); }
+    else if (a === 'csv') { const rows = [['วันที่โอน', 'คู่สัญญา', 'ประเภท', 'งวดที่', 'วันครบกำหนดงวด', 'จำนวนเงิน', 'เงินต้น', 'ดอกเบี้ย', 'ช่องทาง', 'บันทึก', 'มีสลิป']];
+      for (const p of payments().slice().sort((x, y) => x.date < y.date ? -1 : 1)) { const l = loanById(p.loanId); if (l) rows.push([p.date, l.name, KIND[l.kind].verb, p.no || '', p.dueDate || '', p.amount, p.principal, p.interest, p.method || '', p.note || '', p.slip ? 'มี' : '']); }
+      await saveFile('payment-history.csv', '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')); }
+    else if (a === 'csv-loans') { const rows = [['คู่สัญญา', 'ประเภท', 'เงินต้น', 'ดอกเบี้ยต่อปี (%)', 'วิธีคิดดอกเบี้ย', 'จำนวนงวด', 'วันที่ทำสัญญา', 'เงินต้นคงเหลือ', 'ดอกเบี้ยชำระแล้ว', 'งวดค้างชำระ', 'สถานะ']];
+      for (const l of loans()) { const c = calc(l); rows.push([l.name, KIND[l.kind].label, l.principal, l.rate, MODE[l.mode], l.term, l.startDate, c.outstanding, c.paidI, c.overdue.length, c.status === 'closed' ? 'ปิดแล้ว' : c.status === 'late' ? 'ค้างชำระ' : 'ปกติ']); }
+      await saveFile('loan-summary.csv', '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')); }
+    else if (a === 'json') await saveFile('debtbook-backup.json', JSON.stringify({exportedAt: new Date().toISOString(), loans: loans(), payments: payments()}, null, 2));
+  } catch (ex) { toast(failMsg(ex)); }
+});
+
+/* ---------- boot ---------- */
+function start(saved) {
+  const h = location.hash.slice(1), VIEWS = ['overview', 'contracts', 'history', 'more'];
+  state.view = VIEWS.includes(h) ? h : VIEWS.includes(saved && saved.view) ? saved.view : 'overview';
+  state.loanId = (saved && saved.loanId) || null;
+  render(); initStore();
+}
+start({});
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
