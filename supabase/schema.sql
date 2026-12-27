@@ -268,3 +268,20 @@ create trigger debtbook_guard_payment before update on public.debtbook_payments
 drop policy if exists "debtbook payments delete" on public.debtbook_payments;
 create policy "debtbook payments delete" on public.debtbook_payments for delete to authenticated
   using (user_id = (select auth.uid()) and (public.debtbook_my_role(loan_id) in ('solo', 'creditor') or status = 'pending'));
+
+-- ============================================================
+-- ส่วนที่ 6: ช่องทางติดต่อที่คู่สัญญา (คนที่เชื่อมด้วยรหัสเชิญ) กรอกเอง
+-- ============================================================
+alter table public.debtbook_loans add column if not exists cp_contact jsonb;
+-- (ฟังก์ชัน debtbook_guard_counterparty ต้องมีเงื่อนไขกัน cp_contact ด้วย ดู migration debtbook_counterparty_contact)
+create or replace function public.debtbook_set_contact(l_id text, phone text, line text, facebook text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  perform set_config('debtbook.contact', '1', true);
+  update public.debtbook_loans
+    set cp_contact = jsonb_build_object('phone', left(coalesce(trim(phone), ''), 120), 'line', left(coalesce(trim(line), ''), 120), 'facebook', left(coalesce(trim(facebook), ''), 200)), updated_at = now()
+    where id = l_id and counterparty_id = auth.uid();
+  return found;
+end $$;
+revoke execute on function public.debtbook_set_contact(text, text, text, text) from public, anon;
+grant execute on function public.debtbook_set_contact(text, text, text, text) to authenticated;
