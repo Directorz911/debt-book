@@ -278,9 +278,9 @@ textarea.field{min-height:64px;resize:vertical}
     <label><input type="radio" name="kind" id="loan-kind-borrow" value="borrow"><b>ยืมมา</b><small>เขาเป็นเจ้าหนี้ของคุณ</small></label>
   </div>
   <div class="grid2">
-    <label class="f">ชื่อคู่สัญญา<input class="field" id="loan-name" autocomplete="off" required></label>
+    <label class="f"><span id="loan-name-label">ชื่อคู่สัญญา (ลูกหนี้)</span><input class="field" id="loan-name" autocomplete="off" required></label>
     <label class="f">เบอร์โทร (ไม่บังคับ)<input class="field" id="loan-phone" inputmode="tel" autocomplete="off"></label>
-    <label class="f" style="grid-column:1/-1">ชื่อของคุณ (คู่สัญญาจะเห็นชื่อนี้เมื่อเชื่อมบัญชี)<input class="field" id="loan-owner" autocomplete="off"></label>
+    <label class="f" style="grid-column:1/-1"><span id="loan-owner-label">ชื่อของคุณ (เจ้าหนี้)</span><input class="field" id="loan-owner" autocomplete="off"></label>
     <label class="f">เงินต้น (บาท)<input class="field num" id="loan-principal" inputmode="decimal" autocomplete="off" required></label>
     <label class="f">ดอกเบี้ยต่อปี (%)<input class="field num" id="loan-rate" inputmode="decimal" autocomplete="off" value="0"></label>
     <label class="f">วิธีคิดดอกเบี้ย<select class="field" id="loan-mode"><option value="reducing">ลดต้นลดดอก</option><option value="flat">ดอกเบี้ยคงที่</option><option value="interest">จ่ายดอกรายงวด คืนต้นงวดสุดท้าย</option><option value="none">ไม่มีดอกเบี้ย</option></select></label>
@@ -815,7 +815,7 @@ function openLoanForm(l) {
   setDate('loan-start', l ? l.startDate : t); setDate('loan-first', l ? l.firstDue : addMonths(t, 1));
   $('loan-note').value = l ? l.note || '' : ''; $('loan-files').value = ''; $('loan-err').textContent = '';
   lastRead = null; $('loan-ai').textContent = ''; document.querySelectorAll('#loan-form [data-touched]').forEach(el => delete el.dataset.touched);
-  loanPreview(); openDlg('dlg-loan');
+  kindLabels(); loanPreview(); openDlg('dlg-loan');
 }
 let lastRead = null;
 const AI_ERR = {not_configured: 'ยังไม่ได้เปิดใช้การอ่านสัญญาอัตโนมัติ (ผู้ดูแลต้องใส่ API key ของ AI ใน Supabase ก่อน) กรอกข้อมูลเองได้เลย', daily_limit: 'วันนี้ใช้การอ่านอัตโนมัติครบ 10 ครั้งแล้ว กรอกข้อมูลเองได้เลย', bad_key: 'API key ของ AI ใช้ไม่ได้ แจ้งผู้ดูแลระบบ', busy: 'ระบบ AI ไม่ว่าง ลองเลือกไฟล์ใหม่อีกครั้ง', unreadable: 'AI ตอบกลับมาในรูปแบบที่ระบบอ่านไม่ได้ ลองเลือกไฟล์อีกครั้ง หรือกรอกข้อมูลเอง', cut_off: 'คำตอบจาก AI ยาวเกินจนถูกตัด ลองเลือกไฟล์อีกครั้ง หรือกรอกข้อมูลเอง'};
@@ -856,6 +856,11 @@ function applyRead() {
   $('loan-ai').textContent = filled.length ? 'อ่านจากรูปแล้ว: ' + filled.join(', ') + ' ตรวจทานทุกช่องก่อนบันทึก โดยเฉพาะลายมือ' + (unsure ? 'ที่ AI แจ้งว่าอ่านไม่ชัด' : '') + ' และเลือกวิธีคิดดอกเบี้ยกับจำนวนงวดเอง' + (r.interest_period === 'month' ? ' (สัญญาระบุดอกเบี้ยต่อเดือน ระบบแปลงเป็นต่อปีให้แล้ว)' : '') : [r.lender_name, r.borrower_name, r.principal, r.contract_date].some(v => v != null && v !== '') ? 'AI อ่านรูปได้ แต่ไม่ได้กรอกทับ เพราะช่องในฟอร์มถูกแก้ไขด้วยมือไปแล้ว ปิดฟอร์มแล้วเปิดใหม่ถ้าต้องการให้กรอกอัตโนมัติ' : 'AI มองไม่เห็นข้อมูลสัญญาในรูปนี้ ลองใช้รูปที่ชัดขึ้น หรือกรอกข้อมูลเอง';
   loanPreview();
 }
+function kindLabels() {
+  const lend = $('loan-kind-lend').checked;
+  $('loan-name-label').textContent = 'ชื่อคู่สัญญา (' + (lend ? 'ลูกหนี้' : 'เจ้าหนี้') + ')';
+  $('loan-owner-label').textContent = 'ชื่อของคุณ (' + (lend ? 'เจ้าหนี้' : 'ลูกหนี้') + ') คู่สัญญาจะเห็นชื่อนี้เมื่อเชื่อมบัญชี';
+}
 function readLoanForm() {
   return {kind: $('loan-kind-borrow').checked ? 'borrow' : 'lend', name: $('loan-name').value.trim(), phone: $('loan-phone').value.trim(), ownerName: $('loan-owner').value.trim(), principal: r2(num($('loan-principal').value)), rate: num($('loan-rate').value),
     mode: $('loan-mode').value, agreed: r2(num($('loan-agreed').value)), term: Math.max(1, Math.round(num($('loan-term').value)) || 1), startDate: $('loan-start').value, firstDue: $('loan-first').value, note: $('loan-note').value.trim()};
@@ -870,7 +875,7 @@ function loanPreview() {
 }
 $('loan-form').addEventListener('input', e => { if (e.isTrusted && e.target.id && e.target.type !== 'file' && e.target.type !== 'radio') e.target.dataset.touched = '1'; loanPreview(); });
 $('loan-files').addEventListener('change', () => { if (!editingLoan) readContract(Array.from($('loan-files').files).find(f => /^image\//.test(f.type)) || $('loan-files').files[0]); });
-document.querySelectorAll('input[name="kind"]').forEach(el => el.addEventListener('change', applyRead));
+document.querySelectorAll('input[name="kind"]').forEach(el => el.addEventListener('change', () => { kindLabels(); applyRead(); }));
 $('loan-form').addEventListener('submit', async e => {
   e.preventDefault(); const f = readLoanForm(), err = $('loan-err'), btn = $('loan-save');
   if (!f.name) return err.textContent = 'กรอกชื่อคู่สัญญา';
