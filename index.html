@@ -233,14 +233,28 @@ tr:last-child td{border-bottom:0}
 .file .fn{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
 .file .x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px}
 .note{font-size:13px;color:var(--muted)}
-.sbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface2);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:500}
-.srow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);min-width:0}
-.srows .srow:first-child{border-top:0}
+.sprog{display:grid;gap:8px;background:var(--surface2);border-radius:14px;padding:14px}
+.sprog-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sprog-big{font-family:var(--display);font-size:26px;font-weight:700;line-height:1}
+.prog.lg{height:12px;background:var(--surface)}
+.schips{display:flex;gap:6px;flex-wrap:wrap}
+.srows{display:grid;gap:8px;margin-top:10px}
+.srow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0;background:var(--surface)}
+.srow.paid{background:var(--surface2);border-color:transparent}
+.srow.late{border-color:var(--crit)}
+.srow.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .srow.void{opacity:.55}
-.sno{width:36px;height:36px;border-radius:11px;background:var(--surface2);display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
-.srow .grow{flex:1;min-width:0}.srow .t1{font-weight:500;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.srow .t2{font-size:13px;color:var(--muted)}
-.send{display:grid;gap:6px;justify-items:end;flex:none}.send .amt{font-weight:600;white-space:nowrap}
-.sact{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);color:var(--muted)}
+.srow.paid .sic{background:var(--good-soft);color:var(--good)}.srow.late .sic{background:var(--crit-soft);color:var(--crit)}.srow.wait .sic{background:var(--warn-soft);color:var(--warn)}
+.st1{font-weight:600;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.st2{font-size:13px;color:var(--muted)}
+.send{display:grid;gap:4px;justify-items:end}.send .amt{font-weight:700;font-size:16px;white-space:nowrap}
+.sbody{grid-column:2/-1;display:grid;gap:8px;min-width:0}
+.spay{display:flex;align-items:center;gap:10px;padding-top:8px;border-top:1px dashed var(--line);min-width:0}
+.spay .grow{flex:1;min-width:0}
+.sthumb{width:46px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0;overflow:hidden;display:grid;place-items:center;flex:none;font-size:11px;font-weight:600;color:var(--muted)}
+.sthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.sthumb.none{border-style:dashed;font-weight:400;font-size:10px;text-align:center;line-height:1.2}
+.spaybtn{width:100%}
 details.old > summary{display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none}
 details.old > summary::-webkit-details-marker{display:none}
 details.old > summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);flex:none;margin-right:4px}
@@ -836,27 +850,57 @@ function renderDetail(l) {
     (store.assets && l.mine ? '<div class="actions"><label class="btn sm">+ อัปโหลดสัญญา<input type="file" id="contract-add" data-loan="' + esc(l.id) + '" accept="image/*,application/pdf" multiple hidden></label></div>' : '') + '</div>' +
     '<div class="card"><h2>ประวัติการโอนของสัญญานี้</h2><div class="rows">' + (c.all.length ? c.all.slice().reverse().map(p => payRow(p, false)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>') + '</div></div>' +
     plansCard(l, c) + oldSchedCards(l, c) + linkCard(l);
+  hydrateThumbs();
 }
 
-function schedRow(l, c, r) {
-  const slips = c.all.filter(p => p.no === r.no && p.status !== 'rejected').map(p => p.slip ? slipView(p.slip, 'ดูสลิป') : (canEditPay(l, p) ? slipAdd(p.id, 'แนบสลิป') : '')).join('');
+const ICON = {
+  paid: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  late: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>',
+  wait: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>',
+  void: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 12h10"/></svg>'};
+const thumbCache = new Map();
+async function hydrateThumbs() {
+  const imgs = Array.from(document.querySelectorAll('img[data-slip]:not([src])')), need = Array.from(new Set(imgs.map(i => i.dataset.slip).filter(p => !thumbCache.has(p))));
+  if (need.length) { try { const {data: d} = await sb.storage.from(BUCKET).createSignedUrls(need, 3600); (d || []).forEach(x => { if (x && x.signedUrl) thumbCache.set(x.path, x.signedUrl); }); } catch (e) {} }
+  imgs.forEach(i => { const u = thumbCache.get(i.dataset.slip); if (u) i.src = u; });
+}
+function slipThumb(f) {
+  return '<button class="sthumb" type="button" data-act="view-file" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '" data-type="' + esc(f.type) + '" aria-label="ดูสลิป ' + esc(f.name) + '">' + (isImg(f) ? '<img data-slip="' + esc(f.id) + '" alt="">' : '<span>PDF</span>') + '</button>';
+}
+function schedRow(l, c, r, isNext) {
+  const t = todayISO(), pays = c.all.filter(p => p.no === r.no && p.status !== 'rejected'), debtor = roleOf(l) === 'debtor';
+  let kind = 'due', icon = ICON.wait, label = 'รอชำระ', pill = '';
+  if (r.state === 'paid') { kind = 'paid'; icon = ICON.paid; label = 'ชำระแล้ว'; pill = 'good'; }
+  else if (r.state === 'void') { kind = 'void'; icon = ICON.void; label = 'ยกเลิก'; }
+  else if (r.pending > 0) { kind = 'wait'; label = 'รอเจ้าหนี้ยืนยัน'; pill = 'warn'; }
+  else if (r.state === 'late') { kind = 'late'; icon = ICON.late; label = 'เกินกำหนด ' + daysBetween(r.due, t) + ' วัน'; pill = 'crit'; }
+  else if (r.state === 'part') { kind = 'wait'; label = 'ชำระบางส่วน เหลือ ' + fmt(r.left); pill = 'warn'; }
+  else { const d = daysBetween(t, r.due); if (d <= 7) { kind = 'wait'; label = d === 0 ? 'ครบกำหนดวันนี้' : 'อีก ' + d + ' วัน'; pill = 'warn'; } }
   const open = r.state !== 'paid' && r.state !== 'void';
-  return '<div class="srow' + (r.state === 'void' ? ' void' : '') + '"><span class="sno num" aria-label="งวดที่ ' + r.no + '">' + r.no + '</span><div class="grow"><div class="t1">' + dfmt(r.due) + ' ' + rowPill(r) + '</div>' +
-    '<div class="t2">เงินต้น ' + fmt(r.principal) + ' · ดอกเบี้ย ' + fmt(r.interest) + (r.paid > 0 ? ' · ชำระแล้ว ' + fmt(r.paid) : '') + '</div>' + (slips ? '<div class="sact">' + slips + '</div>' : '') + '</div>' +
-    '<div class="send"><span class="amt num">' + fmt(r.amount) + '</span>' + (open ? '<button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระ' : 'ชำระ') + '</button>' : '') + '</div></div>';
+  return '<div class="srow ' + kind + (isNext ? ' next' : '') + '"><span class="sic" aria-hidden="true">' + icon + '</span>' +
+    '<div class="smid"><div class="st1">งวดที่ ' + r.no + (isNext ? ' <span class="pill in">งวดถัดไป</span>' : '') + '</div><div class="st2">ครบกำหนด ' + dfmt(r.due) + '</div></div>' +
+    '<div class="send"><span class="amt num">' + fmt(r.amount) + '</span><span class="pill ' + pill + '">' + label + '</span></div>' +
+    '<div class="sbody"><div class="st2">เงินต้น ' + fmt(r.principal) + ' · ดอกเบี้ย ' + fmt(r.interest) + (r.paid > 0 && r.state !== 'paid' ? ' · ชำระแล้ว ' + fmt(r.paid) : '') + '</div>' +
+    pays.map(p => '<div class="spay">' + (p.slip ? slipThumb(p.slip) : '<span class="sthumb none" aria-hidden="true">ไม่มีสลิป</span>') + '<div class="grow"><div class="st1 num">' + fmt(p.amount) + (p.status === 'pending' ? ' <span class="pill warn">รอยืนยัน</span>' : '') + '</div><div class="st2">' + (p.status === 'pending' ? 'แจ้งชำระ ' : 'ชำระเมื่อ ') + dfmt(p.date) + ' · ' + esc(p.method || '') + '</div></div>' +
+      (p.slip ? '' : (canEditPay(l, p) ? slipAdd(p.id, 'แนบสลิป') : '')) + '</div>').join('') +
+    (open ? '<button class="btn ' + (isNext || r.state === 'late' ? 'primary' : '') + ' spaybtn" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (debtor ? 'แจ้งชำระงวดนี้พร้อมสลิป' : (l.kind === 'lend' ? 'บันทึกรับชำระงวดนี้' : 'บันทึกจ่ายงวดนี้')) + '</button>' : '') + '</div></div>';
 }
 function schedCard(l, c) {
-  const paid = c.curRows.filter(r => r.state === 'paid').length, p = c.seg ? c.plans[c.seg - 1] : null;
+  const rows = c.curRows, paid = rows.filter(r => r.state === 'paid').length, late = rows.filter(r => r.state === 'late').length, wait = rows.length - paid - late, p = c.seg ? c.plans[c.seg - 1] : null;
+  const left = 100 - c.pct;
   return '<div class="card"><h2>ตารางผ่อนชำระ' + (c.seg ? 'ตามกำหนดชำระใหม่' : '') + '</h2>' +
-    (p ? '<p class="note" style="margin:-4px 0 8px">กำหนดชำระใหม่ครั้งที่ ' + c.seg + ' · ' + esc(STAGE[p.stage] || '') + ' · ทำข้อตกลง ' + dfmt(p.date) + '</p>' : '') +
-    '<div class="sbar"><span>' + esc(c.plan) + '</span><span class="pill ' + (paid === c.curRows.length ? 'good' : '') + '">ชำระแล้ว ' + paid + ' จาก ' + c.curRows.length + ' งวด</span></div>' +
-    '<div class="srows">' + c.curRows.map(r => schedRow(l, c, r)).join('') + '</div></div>';
+    (p ? '<p class="note" style="margin:-4px 0 10px">กำหนดชำระใหม่ครั้งที่ ' + c.seg + ' · ' + esc(STAGE[p.stage] || '') + ' · ทำข้อตกลง ' + dfmt(p.date) + '</p>' : '') +
+    '<div class="sprog"><div class="sprog-h"><span><span class="sprog-big num">' + c.pct + '%</span> ชำระแล้ว</span><span class="note">เหลืออีก <b class="num" style="color:var(--ink)">' + left + '%</b> · ' + fmt(c.outstanding) + '</span></div>' +
+    '<div class="prog lg ' + (l.kind === 'borrow' ? 'out' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + c.pct + '" aria-label="ชำระแล้ว ' + c.pct + ' เปอร์เซ็นต์"><i style="width:' + c.pct + '%"></i></div>' +
+    '<div class="schips"><span class="pill good">ชำระแล้ว ' + paid + ' งวด</span>' + (late ? '<span class="pill crit">เกินกำหนด ' + late + ' งวด</span>' : '') + '<span class="pill">รอชำระ ' + wait + ' งวด</span><span class="pill">ทั้งหมด ' + rows.length + ' งวด</span></div>' +
+    '<div class="note">' + esc(c.plan) + '</div></div>' +
+    '<div class="srows">' + rows.map(r => schedRow(l, c, r, c.next && r.no === c.next.no)).join('') + '</div></div>';
 }
 function oldSchedCards(l, c) {
   let out = '';
   for (let k = c.seg - 1; k >= 0; k--) {
     const rows = c.rows.filter(r => r.seg === k), paid = rows.filter(r => r.state === 'paid').length, title = k === 0 ? 'ตารางตามสัญญาเดิม' : 'ตารางตามกำหนดชำระใหม่ครั้งที่ ' + k;
-    out += '<details class="card old"><summary><span class="grow"><b>' + title + '</b> <span class="pill">ไม่ใช้แล้ว</span><br><span class="note">ชำระแล้ว ' + paid + ' งวด · ยกเลิก ' + (rows.length - paid) + ' งวด · แตะเพื่อดู</span></span></summary><div class="srows">' + rows.map(r => schedRow(l, c, r)).join('') + '</div></details>';
+    out += '<details class="card old"><summary><span class="grow"><b>' + title + '</b> <span class="pill">ไม่ใช้แล้ว</span><br><span class="note">ชำระแล้ว ' + paid + ' งวด · ยกเลิก ' + (rows.length - paid) + ' งวด · แตะเพื่อดู</span></span></summary><div class="srows">' + rows.map(r => schedRow(l, c, r, false)).join('') + '</div></details>';
   }
   return out;
 }
