@@ -818,7 +818,7 @@ function openLoanForm(l) {
   loanPreview(); openDlg('dlg-loan');
 }
 let lastRead = null;
-const AI_ERR = {not_configured: 'ยังไม่ได้เปิดใช้การอ่านสัญญาอัตโนมัติ (ผู้ดูแลต้องใส่ API key ของ AI ใน Supabase ก่อน) กรอกข้อมูลเองได้เลย', daily_limit: 'วันนี้ใช้การอ่านอัตโนมัติครบ 10 ครั้งแล้ว กรอกข้อมูลเองได้เลย', bad_key: 'API key ของ AI ใช้ไม่ได้ แจ้งผู้ดูแลระบบ', busy: 'ระบบ AI ไม่ว่าง ลองเลือกไฟล์ใหม่อีกครั้ง', unreadable: 'อ่านข้อมูลจากรูปนี้ไม่ออก กรอกข้อมูลเองได้เลย'};
+const AI_ERR = {not_configured: 'ยังไม่ได้เปิดใช้การอ่านสัญญาอัตโนมัติ (ผู้ดูแลต้องใส่ API key ของ AI ใน Supabase ก่อน) กรอกข้อมูลเองได้เลย', daily_limit: 'วันนี้ใช้การอ่านอัตโนมัติครบ 10 ครั้งแล้ว กรอกข้อมูลเองได้เลย', bad_key: 'API key ของ AI ใช้ไม่ได้ แจ้งผู้ดูแลระบบ', busy: 'ระบบ AI ไม่ว่าง ลองเลือกไฟล์ใหม่อีกครั้ง', unreadable: 'AI ตอบกลับมาในรูปแบบที่ระบบอ่านไม่ได้ ลองเลือกไฟล์อีกครั้ง หรือกรอกข้อมูลเอง', cut_off: 'คำตอบจาก AI ยาวเกินจนถูกตัด ลองเลือกไฟล์อีกครั้ง หรือกรอกข้อมูลเอง'};
 async function imageB64(file) {
   const bmp = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
@@ -853,7 +853,7 @@ function applyRead() {
   }
   if (r.collateral) fill('loan-note', 'หลักประกัน: ' + r.collateral, 'หลักประกัน');
   const unsure = Array.isArray(r.unsure) && r.unsure.length;
-  $('loan-ai').textContent = filled.length ? 'อ่านจากรูปแล้ว: ' + filled.join(', ') + ' ตรวจทานทุกช่องก่อนบันทึก โดยเฉพาะลายมือ' + (unsure ? 'ที่ AI แจ้งว่าอ่านไม่ชัด' : '') + ' และเลือกวิธีคิดดอกเบี้ยกับจำนวนงวดเอง' + (r.interest_period === 'month' ? ' (สัญญาระบุดอกเบี้ยต่อเดือน ระบบแปลงเป็นต่อปีให้แล้ว)' : '') : 'อ่านข้อมูลจากรูปนี้ไม่ออก กรอกข้อมูลเองได้เลย';
+  $('loan-ai').textContent = filled.length ? 'อ่านจากรูปแล้ว: ' + filled.join(', ') + ' ตรวจทานทุกช่องก่อนบันทึก โดยเฉพาะลายมือ' + (unsure ? 'ที่ AI แจ้งว่าอ่านไม่ชัด' : '') + ' และเลือกวิธีคิดดอกเบี้ยกับจำนวนงวดเอง' + (r.interest_period === 'month' ? ' (สัญญาระบุดอกเบี้ยต่อเดือน ระบบแปลงเป็นต่อปีให้แล้ว)' : '') : [r.lender_name, r.borrower_name, r.principal, r.contract_date].some(v => v != null && v !== '') ? 'AI อ่านรูปได้ แต่ไม่ได้กรอกทับ เพราะช่องในฟอร์มถูกแก้ไขด้วยมือไปแล้ว ปิดฟอร์มแล้วเปิดใหม่ถ้าต้องการให้กรอกอัตโนมัติ' : 'AI มองไม่เห็นข้อมูลสัญญาในรูปนี้ ลองใช้รูปที่ชัดขึ้น หรือกรอกข้อมูลเอง';
   loanPreview();
 }
 function readLoanForm() {
