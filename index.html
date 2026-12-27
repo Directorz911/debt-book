@@ -145,7 +145,7 @@ body{-webkit-tap-highlight-color:transparent}
 .side .amt{font-size:24px;font-weight:700}
 .kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted);margin-top:2px}
 .kv b{color:var(--ink);font-weight:500}
-.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .alert{border-radius:14px;padding:12px 14px;background:var(--surface2);border:1px solid var(--line)}
 .alert.crit{background:var(--crit-soft);border-color:transparent;color:var(--crit)}
 .alert.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
@@ -174,25 +174,33 @@ body{-webkit-tap-highlight-color:transparent}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-left:auto;font-family:var(--body);font-weight:400}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--in);margin-right:5px}
 .legend i.out{background:var(--out)}
+.hero.debt{background:var(--out)}
+.hero .prog{background:rgba(255,255,255,.25);border-color:transparent;margin-top:12px;height:10px}
+.hero .prog i{background:#fff}
+.hero .cheer{margin-top:12px;background:rgba(255,255,255,.16);border-radius:12px;padding:10px 12px;font-size:14px}
+.hero-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;opacity:.9;margin-top:6px}
+.nextcard{border:2px solid var(--accent);display:grid;gap:10px}
+.nextcard.late{border-color:var(--crit)}
+.nextcard .big{font-family:var(--display);font-size:28px;font-weight:700;line-height:1.1}
+.drow{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.drows .drow:first-child{border-top:0}
+.dday{width:52px;border-radius:12px;background:var(--surface2);text-align:center;padding:6px 0;line-height:1.15}
+.dday b{display:block;font-family:var(--display);font-size:20px}
+.dday span{font-size:11px;color:var(--muted)}
+.drow.late .dday{background:var(--crit-soft);color:var(--crit)}.drow.late .dday span{color:var(--crit)}
+.drow.soon .dday{background:var(--warn-soft);color:var(--warn)}.drow.soon .dday span{color:var(--warn)}
+.who{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;width:100%;background:var(--surface)}
+.who:hover{border-color:var(--accent)}
+.whos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+details.more > summary{cursor:pointer;color:var(--accent);font-weight:500;padding:10px 0 2px;list-style:none}
+details.more > summary::-webkit-details-marker{display:none}
 </style>
     <div class="banner" id="slow-banner" hidden><span>ยังเชื่อมต่อที่เก็บข้อมูลไม่ได้ ข้อมูลที่เห็นอาจไม่ใช่ล่าสุด</span></div>
 
     <section id="v-overview" class="stack">
-      <div class="hero">
-        <div class="lbl">ยอดสุทธิ (ลูกหนี้ค้างคุณ หัก คุณค้างเจ้าหนี้)</div>
-        <div class="big num" id="ov-net">฿0.00</div>
-        <div class="sub" id="ov-net-sub">&nbsp;</div>
-        <div class="hero-actions"><button class="btn" data-act="pay" type="button">บันทึกการชำระ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button><button class="btn" data-act="invite-open" type="button">สร้างรหัสเชิญ</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button></div>
-      </div>
-      <div class="duo">
-        <div class="card"><div class="side"><div class="lbl">ลูกหนี้ · เงินต้นที่ยังไม่ได้คืน</div><div class="amt num" id="ov-in">฿0.00</div><div class="kv"><span>จำนวนสัญญา</span><b id="ov-in-n">0</b></div><div class="kv"><span>ดอกเบี้ยที่ได้รับแล้ว</span><b class="num" id="ov-in-i">฿0.00</b></div><div class="kv"><span>ดอกเบี้ยที่ยังจะได้รับ</span><b class="num" id="ov-in-ir">฿0.00</b></div></div></div>
-        <div class="card"><div class="side out"><div class="lbl">เจ้าหนี้ · เงินต้นที่คุณยังต้องคืน</div><div class="amt num" id="ov-out">฿0.00</div><div class="kv"><span>จำนวนสัญญา</span><b id="ov-out-n">0</b></div><div class="kv"><span>ดอกเบี้ยที่จ่ายไปแล้ว</span><b class="num" id="ov-out-i">฿0.00</b></div><div class="kv"><span>ดอกเบี้ยที่ยังต้องจ่าย</span><b class="num" id="ov-out-ir">฿0.00</b></div></div></div>
-      </div>
+      <div class="seg" id="dash-seg" role="group" aria-label="เลือกมุมมองภาพรวม" style="justify-self:start" hidden><button type="button" data-act="dash" data-v="debtor" aria-pressed="false">ฉันเป็นลูกหนี้</button><button type="button" data-act="dash" data-v="creditor" aria-pressed="false">ฉันเป็นเจ้าหนี้</button></div>
       <div class="card" id="ov-empty" hidden><h2>เริ่มใช้งาน</h2><p class="note" style="margin:0">ยังไม่มีสัญญาในบัญชีนี้ ถ้าคุณเป็นคนจดสัญญาเอง กด "เพิ่มสัญญา" แล้วค่อยสร้างรหัสเชิญส่งให้อีกฝ่าย ถ้าอีกฝ่ายส่งรหัสเชิญมาให้แล้ว กด "ใส่รหัสเชิญ"</p><div class="actions"><button class="btn primary" data-act="new-loan" type="button">เพิ่มสัญญา</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button></div></div>
-      <div class="alerts" id="ov-alerts"></div>
-      <div class="card"><h2>งวดที่ต้องติดตาม</h2><div class="rows" id="ov-upcoming"></div></div>
-      <div class="card"><h2>เงินเข้า–ออก 6 เดือนล่าสุด<span class="legend"><span><i></i>รับชำระ</span><span><i class="out"></i>จ่ายชำระ</span></span></h2><div class="chart" id="ov-chart"></div><div class="mlabels" id="ov-chart-labels"></div></div>
-      <div class="card"><h2>การโอนล่าสุด<button class="more" data-act="nav" data-view="history" type="button">ดูทั้งหมด</button></h2><div class="rows" id="ov-recent"></div></div>
+      <div id="ov-body" class="stack"></div>
     </section>
 
 <style>
@@ -264,7 +272,7 @@ details.old[open] > summary{margin-bottom:6px}
     <section id="v-contracts" hidden>
       <div id="c-list">
         <div class="toolbar">
-          <div class="seg" role="group" aria-label="กรองประเภท"><button type="button" data-act="lf" data-v="all" aria-pressed="true">ทั้งหมด</button><button type="button" data-act="lf" data-v="lend" aria-pressed="false">ลูกหนี้</button><button type="button" data-act="lf" data-v="borrow" aria-pressed="false">เจ้าหนี้</button></div>
+          <div class="seg" role="group" aria-label="กรองประเภท"><button type="button" data-act="lf" data-v="all" aria-pressed="true">ทั้งหมด</button><button type="button" data-act="lf" data-v="lend" aria-pressed="false">ฉันเป็นเจ้าหนี้</button><button type="button" data-act="lf" data-v="borrow" aria-pressed="false">ฉันเป็นลูกหนี้</button></div>
           <input class="field" id="loan-search" type="search" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อคู่สัญญา">
           <button class="btn sm primary" data-act="invite-open" type="button">สร้างรหัสเชิญ</button>
           <button class="btn sm" data-act="join-open" type="button">ใส่รหัสเชิญ</button>
@@ -447,6 +455,7 @@ const dfmt = s => s ? parseISO(s).toLocaleDateString('th-TH', {day: 'numeric', m
 const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 864e5);
 const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const KIND = {lend: {label: 'ลูกหนี้', cls: 'in', verb: 'รับชำระ'}, borrow: {label: 'เจ้าหนี้', cls: 'out', verb: 'จ่ายชำระ'}};
+const ME = {lend: 'คุณเป็นเจ้าหนี้', borrow: 'คุณเป็นลูกหนี้'}, THEM = {lend: 'ลูกหนี้ของคุณ', borrow: 'เจ้าหนี้ของคุณ'};
 const MODE = {reducing: 'ลดต้นลดดอก', flat: 'ดอกเบี้ยคงที่', interest: 'จ่ายดอกรายงวด คืนต้นงวดสุดท้าย', none: 'ไม่มีดอกเบี้ย'};
 let toastTimer;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3200); }
@@ -551,7 +560,7 @@ function rowPill(r) {
 /* ---------- data store ---------- */
 const data = {loans: [], payments: []};
 const store = {mode: 'loading', ready: false, confirmed: false, slow: false, db: null, assets: null, downloads: null};
-const state = {view: 'overview', loanId: null, lf: 'all', hf: 'all'};
+const state = {view: 'overview', loanId: null, lf: 'all', hf: 'all', dash: ''};
 const isDemo = () => false;
 const loans = () => data.loans;
 const payments = () => data.payments;
@@ -820,36 +829,103 @@ function payRow(p, withLoan) {
     (edit ? '<button class="btn sm ghost danger" type="button" data-act="del-pay" data-id="' + esc(p.id) + '" aria-label="ลบรายการชำระนี้">ลบ</button>' : '') + '</span></div></div>';
 }
 
-function renderOverview() {
-  if (!store.ready) { $('ov-upcoming').innerHTML = $('ov-recent').innerHTML = loading(); return; }
-  $('ov-empty').hidden = loans().length > 0;
-  const t = todayISO(), sum = {lend: {out: 0, n: 0, i: 0, ir: 0}, borrow: {out: 0, n: 0, i: 0, ir: 0}};
-  const follow = []; let lateN = 0, lateSum = 0, soonN = 0, soonSum = 0;
-  for (const l of loans()) {
-    const c = calc(l), s = sum[l.kind] || sum.lend;
-    s.i += c.paidI; if (c.status !== 'closed') { s.out += c.outstanding; s.n++; s.ir += c.intLeft; }
-    for (const r of c.rows) { if (r.state === 'paid' || r.state === 'void') continue; const d = daysBetween(t, r.due);
-      if (d < 0) { lateN++; lateSum += r.left; follow.push({l, r}); } else if (d <= 30) { if (d <= 7) { soonN++; soonSum += r.left; } follow.push({l, r}); } }
+const CHEER_ROW = ['เยี่ยมมาก งวดนี้เรียบร้อย', 'ทำได้ดี ใกล้เข้าไปอีกขั้น', 'อีกก้าวหนึ่งแล้ว รักษาจังหวะนี้ไว้', 'วินัยดีมาก งวดนี้ผ่านแล้ว', 'เก่งมาก หนี้ลดลงอีกงวด'];
+function cheer(paid, total, pct, late) {
+  if (total > 0 && paid >= total) return 'ปลดหนี้สำเร็จแล้ว ยินดีด้วยจริง ๆ';
+  if (late > 0) return 'มีงวดที่เลยกำหนดอยู่ ' + late + ' งวด ค่อย ๆ เคลียร์ทีละงวดได้ ถ้าติดขัดลองคุยกับเจ้าหนี้ตรง ๆ ดีกว่าปล่อยไว้';
+  if (paid === 0) return 'เริ่มงวดแรกได้เลย ทุกงวดที่จ่ายคือก้าวที่พาเข้าใกล้วันหมดหนี้';
+  if (total - paid === 1) return 'เหลืออีกงวดเดียวเท่านั้น ใกล้ถึงเส้นชัยแล้ว';
+  if (pct >= 75) return 'ผ่อนมาแล้ว ' + paid + ' จาก ' + total + ' งวด เหลืออีกไม่ไกล สู้ต่ออีกนิดเดียว';
+  if (pct >= 50) return 'ผ่านครึ่งทางมาแล้ว ' + paid + ' จาก ' + total + ' งวด เก่งมากที่รักษาวินัยมาได้';
+  if (pct >= 25) return 'ผ่อนไปแล้ว ' + paid + ' จาก ' + total + ' งวด หนี้ลดลงเห็นชัดแล้ว ไปต่อทีละงวด';
+  return 'ผ่อนไปแล้ว ' + paid + ' จาก ' + total + ' งวด ทุกงวดนับ ทำได้ดีแล้ว';
+}
+function dashData(kind) {
+  const t = todayISO(), list = loans().filter(l => l.kind === kind).map(l => ({l, c: calc(l)})), act = list.filter(x => x.c.status !== 'closed');
+  const d = {kind, list, act, out: 0, base: 0, paidP: 0, paidN: 0, totalN: 0, lateN: 0, lateSum: 0, soonN: 0, soonSum: 0, rows: [], monthDue: 0, monthPaid: 0, pendN: 0};
+  const ym = t.slice(0, 7);
+  for (const {l, c} of act) {
+    d.out += c.outstanding; d.base += c.base; d.paidP += c.curP; d.totalN += c.curRows.length;
+    let bal = c.outstanding;
+    for (const r of c.curRows) {
+      if (r.state === 'paid') { d.paidN++; continue; }
+      const dd = daysBetween(t, r.due), remP = Math.max(0, r2(r.principal - Math.max(0, r.paid - (r.interest - r.intLeft))));
+      bal = Math.max(0, r2(bal - remP));
+      if (dd < 0) { d.lateN++; d.lateSum += r.left; } else if (dd <= 7) { d.soonN++; d.soonSum += r.left; }
+      if (r.due.slice(0, 7) === ym) d.monthDue += r.left;
+      d.rows.push({l, c, r, dd, balAfter: bal});
+    }
   }
-  let waitN = 0, sentN = 0; for (const p of payments()) { if (p.status !== 'pending') continue; const l = loanById(p.loanId); if (l) roleOf(l) === 'creditor' ? waitN++ : sentN++; }
-  const net = r2(sum.lend.out - sum.borrow.out);
-  $('ov-net').textContent = (net < 0 ? '−' : '') + fmt(Math.abs(net));
-  $('ov-net-sub').textContent = net >= 0 ? 'คุณมีเงินรอรับคืนมากกว่าที่ต้องจ่าย' : 'คุณมีหนี้ที่ต้องจ่ายมากกว่าเงินรอรับคืน';
-  $('ov-in').textContent = fmt(sum.lend.out); $('ov-in-n').textContent = sum.lend.n + ' สัญญา'; $('ov-in-i').textContent = fmt(sum.lend.i); $('ov-in-ir').textContent = fmt(sum.lend.ir);
-  $('ov-out').textContent = fmt(sum.borrow.out); $('ov-out-n').textContent = sum.borrow.n + ' สัญญา'; $('ov-out-i').textContent = fmt(sum.borrow.i); $('ov-out-ir').textContent = fmt(sum.borrow.ir);
-  $('ov-alerts').innerHTML = '<div class="alert ' + (lateN ? 'crit' : '') + '"><div class="n num">' + lateN + ' งวด</div><div class="t">เกินกำหนด' + (lateN ? ' รวม ' + fmt(lateSum) : '') + '</div></div>' +
-    '<div class="alert ' + (soonN ? 'warn' : '') + '"><div class="n num">' + soonN + ' งวด</div><div class="t">ครบกำหนดใน 7 วัน' + (soonN ? ' รวม ' + fmt(soonSum) : '') + '</div></div>' +
-    (waitN ? '<div class="alert warn"><div class="n num">' + waitN + ' รายการ</div><div class="t">ลูกหนี้แจ้งชำระแล้ว รอคุณยืนยัน</div></div>' : '') + (sentN ? '<div class="alert"><div class="n num">' + sentN + ' รายการ</div><div class="t">คุณแจ้งชำระแล้ว รอเจ้าหนี้ยืนยัน</div></div>' : '');
-  follow.sort((a, b) => a.r.due < b.r.due ? -1 : 1);
-  $('ov-upcoming').innerHTML = follow.length ? follow.slice(0, 8).map(({l, r}) => '<div class="row"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><div class="grow"><div class="t1">' + esc(l.name) + ' <span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span></div><div class="t2">งวดที่ ' + r.n + ' · ครบกำหนด ' + dfmt(r.due) + ' ' + rowPill(r) + '</div></div><div style="display:grid;gap:4px;justify-items:end"><span class="amt num">' + fmt(r.left) + '</span><button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + KIND[l.kind].verb + '</button></div></div>').join('') : '<div class="empty">ไม่มีงวดที่เกินกำหนดหรือครบกำหนดใน 30 วัน</div>';
-  // chart
-  const months = []; const base = new Date(); for (let i = 5; i >= 0; i--) { const d = new Date(base.getFullYear(), base.getMonth() - i, 1); months.push({key: iso(d).slice(0, 7), label: d.toLocaleDateString('th-TH', {month: 'short'}), in: 0, out: 0}); }
-  for (const p of payments()) { if (!isOk(p)) continue; const m = months.find(x => x.key === String(p.date).slice(0, 7)), l = loanById(p.loanId); if (m && l) m[l.kind === 'lend' ? 'in' : 'out'] += p.amount || 0; }
-  const max = Math.max(1, ...months.map(m => Math.max(m.in, m.out)));
-  $('ov-chart').innerHTML = months.map(m => '<div class="mcol"><div class="bar" style="height:' + (m.in / max * 100) + '%" title="รับชำระ ' + esc(fmt(m.in)) + '">' + (m.in ? '<span>' + short(m.in) + '</span>' : '') + '</div><div class="bar out" style="height:' + (m.out / max * 100) + '%" title="จ่ายชำระ ' + esc(fmt(m.out)) + '">' + (m.out ? '<span>' + short(m.out) + '</span>' : '') + '</div></div>').join('');
-  $('ov-chart-labels').innerHTML = months.map(m => '<span>' + esc(m.label) + '</span>').join('');
-  const recent = payments().slice().sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
-  $('ov-recent').innerHTML = recent.length ? recent.map(p => payRow(p, true)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>';
+  for (const p of payments()) { const l = loanById(p.loanId); if (!l || l.kind !== kind) continue; if (p.status === 'pending') d.pendN++; else if (isOk(p) && String(p.date).slice(0, 7) === ym) d.monthPaid += p.amount || 0; }
+  d.rows.sort((a, b) => a.r.due < b.r.due ? -1 : a.r.due > b.r.due ? 1 : 0);
+  d.pct = d.base > 0 ? Math.min(100, Math.round(d.paidP / d.base * 100)) : 0;
+  return d;
+}
+function dueRow(x, kind) {
+  const {l, r, dd} = x, dt = parseISO(r.due), cls = dd < 0 ? 'late' : dd <= 7 ? 'soon' : '';
+  const st = r.pending > 0 ? '<span class="pill warn">รอยืนยัน</span>' : dd < 0 ? '<span class="pill crit">เกินกำหนด ' + (-dd) + ' วัน</span>' : dd === 0 ? '<span class="pill warn">ครบกำหนดวันนี้</span>' : dd <= 7 ? '<span class="pill warn">อีก ' + dd + ' วัน</span>' : '<span class="pill">อีก ' + dd + ' วัน</span>';
+  return '<div class="drow ' + cls + '"><div class="dday"><b class="num">' + dt.getDate() + '</b><span>' + dt.toLocaleDateString('th-TH', {month: 'short', year: '2-digit'}) + '</span></div>' +
+    '<div style="min-width:0"><div class="st1">งวดที่ ' + r.n + ' <span class="note" style="font-weight:400">' + (kind === 'borrow' ? 'จ่ายให้ ' : 'รับจาก ') + esc(l.name) + '</span></div><div class="st2">' + (kind === 'borrow' ? 'หนี้คงเหลือหลังจ่ายงวดนี้ ' : 'ลูกหนี้คงค้างหลังงวดนี้ ') + '<b class="num" style="color:var(--ink)">' + fmt(x.balAfter) + '</b></div></div>' +
+    '<div class="send"><span class="amt num">' + fmt(r.left) + '</span>' + st + '</div>' +
+    '<div style="grid-column:2/-1"><button class="btn sm" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระพร้อมสลิป' : kind === 'borrow' ? 'บันทึกจ่ายงวดนี้' : 'บันทึกรับชำระ') + '</button> <button class="btn sm ghost" type="button" data-act="open-loan" data-id="' + esc(l.id) + '">ดูสัญญา</button></div></div>';
+}
+function dueTable(d) {
+  if (!d.rows.length) return '<div class="empty">ไม่มีงวดค้างชำระ</div>';
+  const first = d.rows.slice(0, 6), rest = d.rows.slice(6);
+  return '<div class="drows">' + first.map(x => dueRow(x, d.kind)).join('') + '</div>' + (rest.length ? '<details class="more"><summary>ดูอีก ' + rest.length + ' งวดที่เหลือ</summary><div class="drows">' + rest.map(x => dueRow(x, d.kind)).join('') + '</div></details>' : '');
+}
+function whoCards(d) {
+  return '<div class="whos">' + d.list.map(({l, c}) => {
+    const st = c.status === 'closed' ? '<span class="pill good">ปิดสัญญาแล้ว</span>' : c.status === 'late' ? '<span class="pill crit">ค้าง ' + c.overdue.length + ' งวด</span>' : '<span class="pill">ปกติ</span>';
+    return '<button class="who" type="button" data-act="open-loan" data-id="' + esc(l.id) + '"><span style="display:flex;gap:10px;align-items:center"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><span style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">' + esc(l.name) + '</b><br>' + st + (l.counterpartyId ? ' <span class="pill">เชื่อมบัญชีแล้ว</span>' : '') + '</span><b class="num">' + fmt(c.outstanding) + '</b></span>' +
+      '<span class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '"><i style="width:' + c.pct + '%"></i></span><span class="meta"><span>' + (l.kind === 'borrow' ? 'ผ่อนแล้ว ' : 'ได้คืนแล้ว ') + c.pct + '%</span><span>' + (c.next ? 'งวดถัดไป ' + dfmt(c.next.due) + ' · ' + fmt(c.next.left) : 'ไม่มีงวดค้าง') + '</span></span></button>';
+  }).join('') + '</div>';
+}
+function monthChart(kind) {
+  const months = [], base = new Date();
+  for (let i = 5; i >= 0; i--) { const dt = new Date(base.getFullYear(), base.getMonth() - i, 1); months.push({key: iso(dt).slice(0, 7), label: dt.toLocaleDateString('th-TH', {month: 'short'}), v: 0}); }
+  for (const p of payments()) { if (!isOk(p)) continue; const m = months.find(x => x.key === String(p.date).slice(0, 7)), l = loanById(p.loanId); if (m && l && l.kind === kind) m.v += p.amount || 0; }
+  const max = Math.max(1, ...months.map(m => m.v));
+  return '<div class="chart">' + months.map(m => '<div class="mcol"><div class="bar ' + (kind === 'borrow' ? 'out' : '') + '" style="width:60%;max-width:34px;height:' + (m.v / max * 100) + '%" title="' + esc(fmt(m.v)) + '">' + (m.v ? '<span>' + short(m.v) + '</span>' : '') + '</div></div>').join('') + '</div><div class="mlabels">' + months.map(m => '<span>' + esc(m.label) + '</span>').join('') + '</div>';
+}
+function recentCard(kind, title) {
+  const rec = payments().filter(p => { const l = loanById(p.loanId); return l && l.kind === kind; }).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
+  return '<div class="card"><h2>' + title + '<button class="more" data-act="nav" data-view="history" type="button">ดูทั้งหมด</button></h2><div class="rows">' + (rec.length ? rec.map(p => payRow(p, true)).join('') : '<div class="empty">ยังไม่มีรายการ</div>') + '</div></div>';
+}
+function debtorDash(d) {
+  const nx = d.rows[0], late = nx && nx.dd < 0;
+  return '<div class="hero debt"><div class="lbl">มุมมองลูกหนี้ · ยอดหนี้คงเหลือทั้งหมดของคุณ</div><div class="big num">' + fmt(d.out) + '</div>' +
+    '<div class="prog"><i style="width:' + d.pct + '%"></i></div><div class="hero-row"><span>ผ่อนไปแล้ว ' + d.pct + '% · ' + d.paidN + ' จาก ' + d.totalN + ' งวด</span><span>เจ้าหนี้ ' + d.act.length + ' ราย</span></div>' +
+    '<div class="cheer">' + esc(cheer(d.paidN, d.totalN, d.pct, d.lateN)) + '</div>' +
+    '<div class="hero-actions"><button class="btn" data-act="pay" type="button">แจ้งชำระ</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button></div></div>' +
+    (nx ? '<div class="card nextcard ' + (late ? 'late' : '') + '"><div class="note">' + (late ? 'งวดที่เลยกำหนดแล้ว ควรจ่ายก่อน' : 'งวดถัดไปที่ต้องจ่าย') + '</div><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap"><div><div class="big num">' + fmt(nx.r.left) + '</div><div class="st2">งวดที่ ' + nx.r.n + ' · จ่ายให้ ' + esc(nx.l.name) + '</div></div><div style="text-align:right"><div class="st1" style="justify-content:flex-end">' + dfmt(nx.r.due) + '</div>' + (late ? '<span class="pill crit">เกินกำหนด ' + (-nx.dd) + ' วัน</span>' : '<span class="pill ' + (nx.dd <= 7 ? 'warn' : '') + '">' + (nx.dd === 0 ? 'ครบกำหนดวันนี้' : 'อีก ' + nx.dd + ' วัน') + '</span>') + '</div></div>' +
+      '<button class="btn primary" type="button" data-act="pay" data-loan="' + esc(nx.l.id) + '" data-no="' + nx.r.no + '">' + (roleOf(nx.l) === 'debtor' ? 'แจ้งชำระงวดนี้พร้อมสลิป' : 'บันทึกจ่ายงวดนี้') + '</button></div>' : '') +
+    '<div class="alerts"><div class="alert ' + (d.lateN ? 'crit' : '') + '"><div class="n num">' + d.lateN + ' งวด</div><div class="t">เลยกำหนด' + (d.lateN ? ' รวม ' + fmt(d.lateSum) : '') + '</div></div><div class="alert"><div class="n num">' + fmt(d.monthDue) + '</div><div class="t">ต้องจ่ายในเดือนนี้</div></div><div class="alert"><div class="n num">' + fmt(d.monthPaid) + '</div><div class="t">จ่ายแล้วเดือนนี้</div></div>' + (d.pendN ? '<div class="alert warn"><div class="n num">' + d.pendN + ' รายการ</div><div class="t">แจ้งชำระแล้ว รอเจ้าหนี้ยืนยัน</div></div>' : '') + '</div>' +
+    '<div class="card"><h2>ตารางยอดหนี้ที่เหลือ</h2><p class="note" style="margin:-4px 0 4px">ทุกงวดที่ยังต้องจ่าย เรียงตามวันครบกำหนด พร้อมยอดหนี้ที่จะเหลือหลังจ่ายแต่ละงวด</p>' + dueTable(d) + '</div>' +
+    '<div class="card"><h2>เจ้าหนี้ของคุณ</h2>' + whoCards(d) + '</div>' +
+    '<div class="card"><h2>ยอดที่คุณจ่ายคืน 6 เดือนล่าสุด</h2>' + monthChart('borrow') + '</div>' + recentCard('borrow', 'การชำระล่าสุดของคุณ');
+}
+function creditorDash(d) {
+  return '<div class="hero"><div class="lbl">มุมมองเจ้าหนี้ · ยอดที่ลูกหนี้ยังค้างคุณทั้งหมด</div><div class="big num">' + fmt(d.out) + '</div>' +
+    '<div class="prog"><i style="width:' + d.pct + '%"></i></div><div class="hero-row"><span>ได้รับคืนแล้ว ' + d.pct + '% · ' + d.paidN + ' จาก ' + d.totalN + ' งวด</span><span>ลูกหนี้ ' + d.act.length + ' ราย</span></div>' +
+    '<div class="hero-actions"><button class="btn" data-act="pay" type="button">บันทึกรับชำระ</button><button class="btn" data-act="new-loan" type="button">เพิ่มสัญญา</button><button class="btn" data-act="invite-open" type="button">สร้างรหัสเชิญ</button><button class="btn" data-act="join-open" type="button">ใส่รหัสเชิญ</button></div></div>' +
+    '<div class="alerts">' + (d.pendN ? '<div class="alert warn"><div class="n num">' + d.pendN + ' รายการ</div><div class="t">ลูกหนี้แจ้งชำระแล้ว รอคุณยืนยัน <button class="more" style="color:inherit;text-decoration:underline;background:none;border:0;padding:0" data-act="nav" data-view="history" type="button">ไปตรวจ</button></div></div>' : '') +
+    '<div class="alert ' + (d.lateN ? 'crit' : '') + '"><div class="n num">' + d.lateN + ' งวด</div><div class="t">ลูกหนี้ค้างเกินกำหนด' + (d.lateN ? ' รวม ' + fmt(d.lateSum) : '') + '</div></div><div class="alert ' + (d.soonN ? 'warn' : '') + '"><div class="n num">' + d.soonN + ' งวด</div><div class="t">ครบกำหนดใน 7 วัน' + (d.soonN ? ' รวม ' + fmt(d.soonSum) : '') + '</div></div><div class="alert"><div class="n num">' + fmt(d.monthPaid) + '</div><div class="t">ได้รับแล้วเดือนนี้ จากที่ต้องได้อีก ' + fmt(d.monthDue) + '</div></div></div>' +
+    '<div class="card"><h2>ลูกหนี้ของคุณ</h2>' + whoCards(d) + '</div>' +
+    '<div class="card"><h2>งวดที่จะได้รับ</h2><p class="note" style="margin:-4px 0 4px">ทุกงวดที่ลูกหนี้ยังต้องจ่าย เรียงตามวันครบกำหนด</p>' + dueTable(d) + '</div>' +
+    '<div class="card"><h2>ยอดที่ได้รับคืน 6 เดือนล่าสุด</h2>' + monthChart('lend') + '</div>' + recentCard('lend', 'การรับชำระล่าสุด');
+}
+function renderOverview() {
+  const body = $('ov-body'), seg = $('dash-seg');
+  if (!store.ready) { seg.hidden = true; $('ov-empty').hidden = true; body.innerHTML = '<div class="card">' + loading() + '</div>'; return; }
+  const hasD = loans().some(l => l.kind === 'borrow'), hasC = loans().some(l => l.kind === 'lend');
+  $('ov-empty').hidden = hasD || hasC;
+  if (!hasD && !hasC) { seg.hidden = true; body.innerHTML = ''; return; }
+  // มีทั้งสองบทบาท: ให้เลือกมุมมองเอง เริ่มจากฝั่งที่มีงวดต้องจัดการก่อน
+  if (!(state.dash === 'debtor' && hasD) && !(state.dash === 'creditor' && hasC)) state.dash = hasD ? 'debtor' : 'creditor';
+  seg.hidden = !(hasD && hasC);
+  seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.dash)));
+  body.innerHTML = state.dash === 'debtor' ? debtorDash(dashData('borrow')) : creditorDash(dashData('lend'));
 }
 
 function renderContracts() {
@@ -864,7 +940,7 @@ function renderContracts() {
   const list = loans().filter(x => (state.lf === 'all' || x.kind === state.lf) && (!q || (x.name || '').toLowerCase().includes(q))).map(x => ({l: x, c: calc(x)})).sort((a, b) => order[a.c.status] - order[b.c.status] || (a.l.name > b.l.name ? 1 : -1));
   $('loan-list').innerHTML = list.length ? list.map(({l, c}) => {
     const st = c.status === 'closed' ? '<span class="pill good">ปิดสัญญาแล้ว</span>' : c.status === 'late' ? '<span class="pill crit">ค้าง ' + c.overdue.length + ' งวด</span>' : '<span class="pill">ปกติ</span>';
-    return '<button class="card loan" type="button" data-act="open-loan" data-id="' + esc(l.id) + '"><span class="head"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="name">' + esc(l.name) + '</span><br><span class="pill ' + KIND[l.kind].cls + '">' + KIND[l.kind].label + '</span> ' + st + (l.counterpartyId ? ' <span class="pill">เชื่อมบัญชีแล้ว</span>' : '') + '</span></span>' +
+    return '<button class="card loan" type="button" data-act="open-loan" data-id="' + esc(l.id) + '"><span class="head"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><span class="grow" style="flex:1;min-width:0"><span class="name">' + esc(l.name) + '</span><br><span class="note">' + THEM[l.kind] + '</span> <span class="pill ' + KIND[l.kind].cls + '">' + ME[l.kind] + '</span> ' + st + (l.counterpartyId ? ' <span class="pill">เชื่อมบัญชีแล้ว</span>' : '') + '</span></span>' +
       '<span><span class="note">เงินต้นคงเหลือ</span><br><span class="out-amt num">' + fmt(c.outstanding) + '</span></span><span class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '"><i style="width:' + c.pct + '%"></i></span>' +
       '<span class="note">' + esc(c.plan) + '</span><span class="meta"><span>คืนแล้ว ' + c.pct + '% ของ ' + fmt(c.base) + '</span><span>' + (c.next ? 'งวดถัดไป ' + dfmt(c.next.due) : 'ไม่มีงวดค้าง') + '</span></span></button>';
   }).join('') : '<div class="empty">' + (loans().length ? 'ไม่พบสัญญาที่ตรงกับการค้นหา' : 'ยังไม่มีสัญญา กด "+ เพิ่มสัญญา" เพื่อเริ่มจด หรือ "ใส่รหัสเชิญ" ถ้าอีกฝ่ายส่งรหัสมาให้') + '</div>';
@@ -874,7 +950,7 @@ function renderDetail(l) {
   const c = calc(l), k = KIND[l.kind], files = l.files || [];
   const st = c.status === 'closed' ? '<span class="pill good">ปิดสัญญาแล้ว</span>' : c.status === 'late' ? '<span class="pill crit">ค้าง ' + c.overdue.length + ' งวด รวม ' + fmt(c.overdueSum) + '</span>' : '<span class="pill">ปกติ</span>';
   $('c-detail').innerHTML = '<div><button class="back" type="button" data-act="back">‹ กลับไปรายการสัญญา</button></div>' +
-    '<div class="card"><div class="dhead"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><div><h2>' + esc(l.name) + '</h2><span class="pill ' + k.cls + '">' + k.label + '</span> ' + st + (l.phone ? ' <span class="note">' + esc(l.phone) + '</span>' : '') + '</div></div>' +
+    '<div class="card"><div class="dhead"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc(l.name.trim().charAt(0)) + '</span><div><h2>' + esc(l.name) + '</h2><span class="note">' + THEM[l.kind] + '</span> <span class="pill ' + k.cls + '">' + ME[l.kind] + '</span> ' + st + (l.phone ? ' <span class="note">' + esc(l.phone) + '</span>' : '') + '</div></div>' +
     '<div style="margin-top:14px"><div class="note">เงินต้นคงเหลือ</div><div class="dbig num">' + fmt(c.outstanding) + '</div><div class="prog ' + (l.kind === 'borrow' ? 'out' : '') + '" style="margin-top:8px"><i style="width:' + c.pct + '%"></i></div><div class="meta" style="margin-top:4px"><span>คืนเงินต้นแล้ว ' + fmt(c.curP) + ' (' + c.pct + '%)</span><span>' + (c.seg ? 'จากยอดหนี้ตามข้อตกลงใหม่ ' : 'จากเงินต้น ') + fmt(c.base) + '</span></div></div>' +
     '<div class="stats"><div class="stat"><div class="l">ดอกเบี้ย</div><div class="v">' + (c.cur.mode === 'none' ? 'ไม่มี' : esc(String(c.cur.rate)) + '% ต่อปี · ' + MODE[c.cur.mode]) + '</div></div>' +
     '<div class="stat"><div class="l">ดอกเบี้ยชำระแล้ว</div><div class="v num">' + fmt(c.paidI) + '</div></div><div class="stat"><div class="l">ดอกเบี้ยคงเหลือตามสัญญา</div><div class="v num">' + fmt(c.intLeft) + '</div></div>' +
@@ -917,7 +993,7 @@ function schedRow(l, c, r, isNext) {
   return '<div class="srow ' + kind + (isNext ? ' next' : '') + '"><span class="sic" aria-hidden="true">' + icon + '</span>' +
     '<div class="smid"><div class="st1">งวดที่ ' + r.n + (isNext ? ' <span class="pill in">งวดถัดไป</span>' : '') + '</div><div class="st2">ครบกำหนด ' + dfmt(r.due) + '</div></div>' +
     '<div class="send"><span class="amt num">' + fmt(r.amount) + '</span><span class="pill ' + pill + '">' + label + '</span></div>' +
-    '<div class="sbody"><div class="st2">เงินต้น ' + fmt(r.principal) + ' · ดอกเบี้ย ' + fmt(r.interest) + (r.paid > 0 && r.state !== 'paid' ? ' · ชำระแล้ว ' + fmt(r.paid) : '') + '</div>' +
+    '<div class="sbody">' + (l.kind === 'borrow' && r.state === 'paid' ? '<div class="st2" style="color:var(--good);font-weight:500">' + CHEER_ROW[r.n % CHEER_ROW.length] + '</div>' : '') + '<div class="st2">เงินต้น ' + fmt(r.principal) + ' · ดอกเบี้ย ' + fmt(r.interest) + (r.paid > 0 && r.state !== 'paid' ? ' · ชำระแล้ว ' + fmt(r.paid) : '') + '</div>' +
     pays.map(p => '<div class="spay">' + (p.slip ? slipThumb(p.slip) : '<span class="sthumb none" aria-hidden="true">ไม่มีสลิป</span>') + '<div class="grow"><div class="st1 num">' + fmt(p.amount) + (p.status === 'pending' ? ' <span class="pill warn">รอยืนยัน</span>' : p.auto ? ' <span class="pill good">ตรวจสลิปอัตโนมัติ</span>' : '') + '</div><div class="st2">' + (p.status === 'pending' ? 'แจ้งชำระ ' : 'ชำระเมื่อ ') + dfmt(p.date) + ' · ' + esc(p.method || '') + '</div></div>' +
       (p.slip ? '' : (canEditPay(l, p) ? slipAdd(p.id, 'แนบสลิป') : '')) + '</div>').join('') +
     (open ? '<button class="btn ' + (isNext || r.state === 'late' ? 'primary' : '') + ' spaybtn" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (debtor ? 'แจ้งชำระงวดนี้พร้อมสลิป' : (l.kind === 'lend' ? 'บันทึกรับชำระงวดนี้' : 'บันทึกจ่ายงวดนี้')) + '</button>' : '') + '</div></div>';
@@ -930,7 +1006,7 @@ function schedCard(l, c) {
     '<div class="sprog"><div class="sprog-h"><span><span class="sprog-big num">' + c.pct + '%</span> ชำระแล้ว</span><span class="note">เหลืออีก <b class="num" style="color:var(--ink)">' + left + '%</b> · ' + fmt(c.outstanding) + '</span></div>' +
     '<div class="prog lg ' + (l.kind === 'borrow' ? 'out' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + c.pct + '" aria-label="ชำระแล้ว ' + c.pct + ' เปอร์เซ็นต์"><i style="width:' + c.pct + '%"></i></div>' +
     '<div class="schips"><span class="pill good">ชำระแล้ว ' + paid + ' งวด</span>' + (late ? '<span class="pill crit">เกินกำหนด ' + late + ' งวด</span>' : '') + '<span class="pill">รอชำระ ' + wait + ' งวด</span><span class="pill">ทั้งหมด ' + rows.length + ' งวด</span></div>' +
-    '<div class="note">' + esc(c.plan) + '</div></div>' +
+    '<div class="note">' + esc(c.plan) + '</div>' + (roleOf(l) === 'debtor' || (l.kind === 'borrow') ? '<div class="st2" style="color:var(--ink)">' + esc(cheer(paid, rows.length, c.pct, late)) + '</div>' : '') + '</div>' +
     '<div class="srows">' + rows.map(r => schedRow(l, c, r, c.next && r.no === c.next.no)).join('') + '</div></div>';
 }
 function oldSchedCards(l, c) {
@@ -1289,6 +1365,7 @@ document.addEventListener('click', async e => {
     else if (a === 'open-loan') go('contracts', id);
     else if (a === 'back') go('contracts');
     else if (a === 'lf') { state.lf = el.dataset.v; renderContracts(); }
+    else if (a === 'dash') { state.dash = el.dataset.v; renderOverview(); }
     else if (a === 'hf') { state.hf = el.dataset.v; renderHistory(); }
     else if (a === 'pay') openPayForm(el.dataset.loan, el.dataset.no);
     else if (a === 'view-file') viewFile(id, el.dataset.name, el.dataset.type);
