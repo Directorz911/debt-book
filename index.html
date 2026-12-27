@@ -1126,8 +1126,11 @@ function rejectedCards(d) {
   const out = [];
   for (const {l, c} of d.act) {
     const seen = new Set();
-    for (const p of c.all.slice().reverse()) {
-      if (p.status !== 'rejected' || p.creatorId !== user.id || seen.has(p.no)) continue; seen.add(p.no);
+    // เอารายการที่ส่งล่าสุดจริง ๆ (ตามเวลาที่แจ้ง ไม่ใช่วันที่โอนในสลิป) ของแต่ละงวด
+    const mine = c.all.filter(p => p.creatorId === user.id).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0) || (x.date < y.date ? 1 : -1));
+    for (const p of mine) {
+      if (seen.has(p.no)) continue; seen.add(p.no);
+      if (p.status !== 'rejected') continue;
       const r = c.rows.find(x => x.no === p.no);
       if (r && (r.state === 'paid' || r.state === 'void' || r.pending > 0)) continue;   // จ่ายใหม่แล้ว หรือแจ้งใหม่แล้วกำลังรอ
       out.push('<div class="card rejcard"><div class="st1 rejt">' + ICON.late + 'เจ้าหนี้ไม่อนุมัติสลิป' + (p.no ? 'งวดที่ ' + (r ? r.n : p.no) : 'ที่ชำระเพิ่มนอกงวด') + '</div>' +
