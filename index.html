@@ -239,6 +239,12 @@ tr:last-child td{border-bottom:0}
 .file button.open{border:0;background:none;display:flex;align-items:center;gap:8px;padding:0;min-width:0;text-align:left}
 .file .thumb{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--line);flex:none;display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted)}
 .file .fn{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.docs .file{flex-direction:column;align-items:stretch;padding:8px;width:132px;position:relative}
+.docs .file button.open{flex-direction:column;align-items:stretch;gap:6px}
+.docs .file .thumb{width:100%;height:150px;border-radius:10px}
+.docs .file .fn{max-width:100%;text-align:center}
+.docs .file .x{position:absolute;top:2px;right:2px;background:var(--surface);border-radius:50%;width:26px;height:26px}
+img.thumb{object-fit:cover;background:var(--line)}
 .file .x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px}
 .note{font-size:13px;color:var(--muted)}
 .sprog{display:grid;gap:8px;background:var(--surface2);border-radius:14px;padding:14px}
@@ -793,7 +799,7 @@ const isImg = f => /^image\//.test(f.type || '');
 const slipView = (f, text) => '<button class="btn sm" type="button" data-act="view-file" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '" data-type="' + esc(f.type) + '">' + text + '</button>';
 const slipAdd = (payId, text) => store.assets && !isDemo() ? '<label class="btn sm">' + text + '<input type="file" class="slip-add" data-pay="' + esc(payId) + '" accept="image/*,application/pdf" hidden></label>' : '';
 function fileChip(f, delAct, ownerId) {
-  const thumb = '<span class="thumb">' + (isImg(f) ? 'รูป' : 'PDF') + '</span>';
+  const thumb = isImg(f) ? '<img class="thumb" data-slip="' + esc(f.id) + '" alt="">' : '<span class="thumb">PDF</span>';
   return '<span class="file"><button class="open" type="button" data-act="view-file" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '" data-type="' + esc(f.type) + '">' + thumb + '<span class="fn">' + esc(f.name) + '</span></button>' +
     (delAct ? '<button class="x" type="button" aria-label="ลบไฟล์ ' + esc(f.name) + '" data-act="' + delAct + '" data-id="' + esc(f.id) + '" data-owner="' + esc(ownerId) + '">×</button>' : '') + '</span>';
 }
@@ -957,9 +963,10 @@ function renderDetail(l) {
     '<div class="stat" style="grid-column:1/-1"><div class="l">' + (c.seg ? 'กำหนดชำระใหม่ครั้งที่ ' + c.seg : c.cur.agreed > 0 ? 'ยอดส่งต่องวดที่ตกลงกัน' : 'ค่างวด') + '</div><div class="v">' + esc(c.plan) + '</div></div><div class="stat"><div class="l">งวดถัดไป</div><div class="v">' + (c.next ? 'งวดที่ ' + c.next.n + ' · ' + dfmt(c.next.due) : '-') + '</div></div><div class="stat"><div class="l">วันที่ทำสัญญา</div><div class="v">' + dfmt(l.startDate) + '</div></div></div>' +
     (l.note ? '<p class="note" style="margin:12px 0 0">' + esc(l.note) + '</p>' : '') +
     '<div class="actions"><button class="btn primary" type="button" data-act="pay" data-loan="' + esc(l.id) + '">' + (roleOf(l) === 'debtor' ? 'แจ้งชำระเงิน' : k.verb) + '</button><button class="btn" type="button" data-act="summary" data-id="' + esc(l.id) + '">คัดลอกสรุปยอด</button>' +
+    (files.length ? '<button class="btn" type="button" data-act="view-file" data-id="' + esc(files[0].id) + '" data-name="' + esc(files[0].name) + '" data-type="' + esc(files[0].type) + '">ดูสัญญาฉบับจริง' + (files.length > 1 ? ' (' + files.length + ' ไฟล์)' : '') + '</button>' : '') +
     (l.mine ? '<button class="btn" type="button" data-act="plan-open" data-id="' + esc(l.id) + '">' + (c.seg ? 'แก้ไขกำหนดชำระใหม่' : 'กำหนดชำระใหม่') + '</button>' + (c.seg ? '<button class="btn" type="button" data-act="plan-new" data-id="' + esc(l.id) + '">+ ตกลงกันใหม่อีกครั้ง</button>' : '') + '<button class="btn" type="button" data-act="edit-loan" data-id="' + esc(l.id) + '">แก้ไข</button><button class="btn" type="button" data-act="toggle-close" data-id="' + esc(l.id) + '">' + (l.closed ? 'เปิดสัญญาอีกครั้ง' : 'ปิดสัญญา') + '</button><button class="btn ghost danger" type="button" data-act="del-loan" data-id="' + esc(l.id) + '">ลบสัญญา</button>' : '') + '</div></div>' +
     schedCard(l, c) +
-    '<div class="card"><h2>เอกสารสัญญากู้ยืม</h2><div class="files">' + (files.length ? files.map(f => fileChip(f, l.mine ? 'del-contract' : '', l.id)).join('') : '<span class="empty">ยังไม่มีไฟล์สัญญา</span>') + '</div>' +
+    '<div class="card"><h2>สัญญาฉบับจริง</h2>' + (files.length && !l.mine ? '<p class="note" style="margin:-4px 0 10px">ไฟล์ที่' + esc(l.name) + 'แนบไว้ แตะเพื่อเปิดดูเต็มจอ</p>' : '') + '<div class="files docs">' + (files.length ? files.map(f => fileChip(f, l.mine ? 'del-contract' : '', l.id)).join('') : '<span class="empty">' + (l.mine ? 'ยังไม่มีไฟล์สัญญา แนบรูปหรือ PDF ของสัญญาเพื่อให้ทั้งสองฝ่ายเปิดดูได้' : 'ผู้สร้างสัญญายังไม่ได้แนบไฟล์สัญญา') + '</span>') + '</div>' +
     (store.assets && l.mine ? '<div class="actions"><label class="btn sm">+ อัปโหลดสัญญา<input type="file" id="contract-add" data-loan="' + esc(l.id) + '" accept="image/*,application/pdf" multiple hidden></label></div>' : '') + '</div>' +
     '<div class="card"><h2>ประวัติการโอนของสัญญานี้</h2><div class="rows">' + (c.all.length ? c.all.slice().reverse().map(p => payRow(p, false)).join('') : '<div class="empty">ยังไม่มีรายการโอน</div>') + '</div></div>' +
     plansCard(l, c) + oldSchedCards(l, c) + linkCard(l);
@@ -1321,7 +1328,7 @@ async function viewFile(id, name, type) {
   const url = d.signedUrl, body = $('file-body'); $('file-title').textContent = name || 'ไฟล์แนบ'; body.textContent = '';
   if (/^image\//.test(type || '')) { const img = document.createElement('img'); img.src = url; img.alt = name || 'ไฟล์แนบ'; body.appendChild(img); }
   else { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'ไฟล์นี้เป็นเอกสาร กดเปิดในแท็บใหม่เพื่อดู'; body.appendChild(p); }
-  $('file-open').href = url; openDlg('dlg-file');
+  $('file-open').href = url; openDlg('dlg-file'); hydrateThumbs();
 }
 function showText(title, text) { $('text-title').textContent = title; $('text-body').value = text; openDlg('dlg-text'); }
 function summaryText(l) {
