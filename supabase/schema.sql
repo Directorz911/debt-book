@@ -168,3 +168,81 @@ begin
 end $$;
 revoke execute on function public.debtbook_ai_use() from public, anon;
 grant execute on function public.debtbook_ai_use() to authenticated;
+
+-- ============================================================
+-- ส่วนที่ 4: ตรวจสลิปและยืนยันรายการชำระอัตโนมัติ (เจ้าหนี้เปิดเองรายสัญญา)
+-- ============================================================
+alter table public.debtbook_loans
+  add column if not exists auto_confirm boolean not null default false,
+  add column if not exists payee_name text;
+alter table public.debtbook_payments
+  add column if not exists slip_ref text,
+  add column if not exists slip_hash text;
+-- สลิปใบเดียวกันใช้ซ้ำไม่ได้ ไม่ว่าสัญญาไหน เว้นแต่รายการเดิมถูกปฏิเสธ
+create unique index if not exists debtbook_pay_slip_ref_uq on public.debtbook_payments (slip_ref) where slip_ref is not null and status <> 'rejected';
+create unique index if not exists debtbook_pay_slip_hash_uq on public.debtbook_payments (slip_hash) where slip_hash is not null and status <> 'rejected';
+
+create or replace function public.debtbook_guard_counterparty() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.counterparty_id is not null and new.counterparty_id is distinct from old.counterparty_id
+     and coalesce(current_setting('debtbook.joining', true), '') <> '1' then
+    raise exception 'counterparty can only be set with an invite code';
+  end if;
+  if (new.auto_confirm is distinct from old.auto_confirm or new.payee_name is distinct from old.payee_name)
+     and coalesce(current_setting('debtbook.auto', true), '') <> '1' then
+    raise exception 'auto confirm can only be changed by the creditor';
+  end if;
+  return new;
+end $$;
+
+create or replace function public.debtbook_set_auto(l_id text, enable boolean, payee text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.debtbook_my_role(l_id) is distinct from 'creditor' then return false; end if;
+  if enable and coalesce(trim(payee), '') = '' then return false; end if;
+  perform set_config('debtbook.auto', '1', true);
+  update public.debtbook_loans set auto_confirm = enable, payee_name = nullif(trim(payee), ''), updated_at = now() where id = l_id;
+  return true;
+end $$;
+
+create or replace function public.debtbook_norm_name(x text) returns text
+language sql immutable as $$
+  select lower(regexp_replace(regexp_replace(coalesce(x, ''), '^\s*(นางสาว|นาย|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|บจก\.?|บริษัท|หจก\.?|mr\.?|mrs\.?|ms\.?|miss)\s*', '', 'i'), '[[:space:][:punct:]]', '', 'g'))
+$$;
+
+-- ลูกหนี้เรียกหลังแจ้งชำระ: สลิปผ่านทุกข้อจึงยืนยันและตัดยอด ไม่ผ่านก็รอเจ้าหนี้ตามเดิม
+-- หมายเหตุ: ข้อมูลสลิปอ่านในเครื่องของลูกหนี้ ไม่ได้ตรวจกับธนาคาร
+create or replace function public.debtbook_auto_confirm(p_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare p public.debtbook_payments; l public.debtbook_loans; s jsonb; reasons text[] := array[]::text[];
+  amt numeric; sdate date; a text; b text;
+begin
+  select * into p from public.debtbook_payments where id = p_id;
+  if not found or p.user_id is distinct from auth.uid() then return jsonb_build_object('ok', false, 'code', 'not_found'); end if;
+  if public.debtbook_my_role(p.loan_id) is distinct from 'debtor' or p.status <> 'pending' then return jsonb_build_object('ok', false, 'code', 'not_pending'); end if;
+  select * into l from public.debtbook_loans where id = p.loan_id;
+  if not l.auto_confirm then return jsonb_build_object('ok', false, 'code', 'off'); end if;
+  s := p.data->'slipInfo';
+  begin
+    if jsonb_typeof(p.data->'slip') is distinct from 'object' then reasons := array_append(reasons, 'ไม่มีรูปสลิป'::text); end if;
+    if s is null or coalesce(s->>'refFromQR', '') <> 'true' or length(coalesce(p.slip_ref, '')) < 8 then reasons := array_append(reasons, 'ไม่พบ QR สำหรับตรวจสอบบนสลิป'::text); end if;
+    amt := nullif(s->>'amount', '')::numeric;
+    if amt is null or abs(amt - (p.data->>'amount')::numeric) > 0.01 then reasons := array_append(reasons, 'ยอดเงินในสลิปไม่ตรงกับยอดที่แจ้ง'::text); end if;
+    sdate := nullif(s->>'date', '')::date;
+    if sdate is null or sdate < current_date - 7 or sdate > current_date + 1 then reasons := array_append(reasons, 'วันที่ในสลิปอ่านไม่ได้ หรือเก่าเกิน 7 วัน'::text); end if;
+    a := public.debtbook_norm_name(l.payee_name); b := public.debtbook_norm_name(s->>'to');
+    if length(a) < 3 or length(b) < 3 or not (position(left(a, 5) in b) > 0 or position(left(b, 5) in a) > 0) then reasons := array_append(reasons, 'ชื่อผู้รับเงินในสลิปไม่ตรงกับชื่อบัญชีของเจ้าหนี้'::text); end if;
+  exception when others then
+    reasons := array_append(reasons, 'ข้อมูลที่อ่านจากสลิปไม่ครบ'::text);
+  end;
+  if coalesce(array_length(reasons, 1), 0) = 0 then
+    update public.debtbook_payments set status = 'confirmed', updated_at = now(),
+      data = data || jsonb_build_object('auto', jsonb_build_object('at', now(), 'by', 'slip')) where id = p_id;
+    return jsonb_build_object('ok', true);
+  end if;
+  return jsonb_build_object('ok', false, 'code', 'failed', 'reasons', to_jsonb(reasons));
+end $$;
+
+revoke execute on function public.debtbook_set_auto(text, boolean, text), public.debtbook_auto_confirm(text) from public, anon;
+grant execute on function public.debtbook_set_auto(text, boolean, text), public.debtbook_auto_confirm(text) to authenticated;

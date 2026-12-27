@@ -362,6 +362,8 @@ textarea.field{min-height:64px;resize:vertical}
     <label class="f">บันทึก (ไม่บังคับ)<input class="field" id="pay-note" autocomplete="off"></label>
   </div>
   <label class="f" id="pay-slip-wrap">แนบสลิปการโอนของงวดนี้ (รูปหรือ PDF)<input class="field" id="pay-slip" type="file" accept="image/*,application/pdf"></label>
+  <div class="note" id="pay-autohint" hidden></div>
+  <div class="preview" id="pay-slipinfo" aria-live="polite" hidden></div>
   <p class="note" id="pay-slip-none" style="margin:0" hidden>มุมมองนี้ยังแนบสลิปไม่ได้ บันทึกรายการไว้ก่อน แล้วกลับมาแนบสลิปทีหลังได้จากตารางผ่อนชำระ</p>
   <div class="preview" id="pay-preview" aria-live="polite"></div>
   <div class="err" id="pay-err" role="alert"></div>
@@ -562,9 +564,9 @@ const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.su
 const BUCKET = 'debtbook';
 let user = null;
 const plain = o => JSON.parse(JSON.stringify(o));
-const EXTRA = ['id', 'ownerId', 'counterpartyId', 'inviteCode', 'mine', 'creatorId', 'status'];
+const EXTRA = ['id', 'ownerId', 'counterpartyId', 'inviteCode', 'mine', 'creatorId', 'status', 'autoConfirm', 'payeeName'];
 const mapLoan = r => { const d = r.data || {}, mine = r.user_id === user.id;
-  return {...d, id: r.id, ownerId: r.user_id, counterpartyId: r.counterparty_id || null, inviteCode: r.invite_code || null, mine,
+  return {...d, id: r.id, ownerId: r.user_id, counterpartyId: r.counterparty_id || null, inviteCode: r.invite_code || null, autoConfirm: !!r.auto_confirm, payeeName: r.payee_name || '', mine,
     kind: mine ? d.kind : (d.kind === 'lend' ? 'borrow' : 'lend'), name: mine ? d.name : (d.ownerName || 'คู่สัญญา'), phone: mine ? d.phone : ''}; };
 const mapPay = r => ({...r.data, id: r.id, creatorId: r.user_id, status: r.status || 'confirmed'});
 const roleOf = l => !l.counterpartyId ? 'solo' : l.kind === 'lend' ? 'creditor' : 'debtor';
@@ -573,11 +575,11 @@ const canEditPay = (l, p) => roleOf(l) !== 'debtor' || (p.creatorId === user.id 
 async function put(name, obj) {
   const o = plain(obj), body = {}; for (const k in o) if (!EXTRA.includes(k)) body[k] = o[k];
   const row = {id: o.id, data: body, updated_at: new Date().toISOString()};
-  if (name === 'loans') row.user_id = user.id; else { row.user_id = o.creatorId || user.id; row.loan_id = body.loanId; row.status = o.status || 'confirmed'; }
+  if (name === 'loans') row.user_id = user.id; else { row.user_id = o.creatorId || user.id; row.loan_id = body.loanId; row.status = o.status || 'confirmed'; row.slip_ref = (body.slipInfo && body.slipInfo.ref) || null; row.slip_hash = (body.slipInfo && body.slipInfo.hash) || null; }
   const i = data[name].findIndex(x => x.id === o.id), t = sb.from('debtbook_' + name);
-  const {error} = i >= 0 ? await t.update(name === 'loans' ? {data: body, updated_at: row.updated_at} : {data: body, status: row.status, updated_at: row.updated_at}).eq('id', o.id) : await t.insert(row);
+  const {error} = i >= 0 ? await t.update(name === 'loans' ? {data: body, updated_at: row.updated_at} : {data: body, status: row.status, slip_ref: row.slip_ref, slip_hash: row.slip_hash, updated_at: row.updated_at}).eq('id', o.id) : await t.insert(row);
   if (error) throw error;
-  const item = name === 'loans' ? {...(i >= 0 ? data.loans[i] : {ownerId: user.id, counterpartyId: null, inviteCode: null, mine: true}), ...body, id: o.id} : {...body, id: o.id, creatorId: row.user_id, status: row.status};
+  const item = name === 'loans' ? {...(i >= 0 ? data.loans[i] : {ownerId: user.id, counterpartyId: null, inviteCode: null, autoConfirm: false, payeeName: '', mine: true}), ...body, id: o.id} : {...body, id: o.id, creatorId: row.user_id, status: row.status};
   if (i >= 0) data[name][i] = item; else data[name].push(item);
   render();
 }
@@ -591,11 +593,11 @@ async function del(name, id) {
   const {error} = await sb.from('debtbook_' + name).delete().eq('id', id); if (error) throw error;
   data[name] = data[name].filter(x => x.id !== id); render();
 }
-function failMsg(e) { return navigator.onLine === false ? 'ออฟไลน์อยู่ ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง' : 'บันทึกไม่สำเร็จ ลองอีกครั้ง'; }
+function failMsg(e) { return e && e.code === '23505' ? 'สลิปนี้เคยถูกใช้บันทึกรายการไปแล้ว ใช้ซ้ำไม่ได้' : navigator.onLine === false ? 'ออฟไลน์อยู่ ต่ออินเทอร์เน็ตแล้วลองอีกครั้ง' : 'บันทึกไม่สำเร็จ ลองอีกครั้ง'; }
 let lastLoad = 0, firstLoadDone = false;
 async function loadAll(silent) {
   store.mode = 'cloud'; if (silent !== true) { store.ready = store.confirmed = false; render(); }
-  const [a, b] = await Promise.all([sb.from('debtbook_loans').select('id,data,user_id,counterparty_id,invite_code'), sb.from('debtbook_payments').select('id,data,user_id,status')]);
+  const [a, b] = await Promise.all([sb.from('debtbook_loans').select('id,data,user_id,counterparty_id,invite_code,auto_confirm,payee_name'), sb.from('debtbook_payments').select('id,data,user_id,status')]);
   if (a.error || b.error) { if (silent !== true) { store.mode = 'error'; store.slow = true; render(); } return; }
   data.loans = a.data.map(mapLoan); data.payments = b.data.map(mapPay); lastLoad = Date.now();
   store.ready = store.confirmed = true; store.slow = false; render();
@@ -728,6 +730,36 @@ async function saveUname() {
 }
 $('auth-form').addEventListener('submit', e => { e.preventDefault(); authSubmit(); });
 
+/* ---------- ตรวจสลิปในเครื่อง: อ่าน QR + ข้อความบนสลิป (ตัวอ่านเดียวกับแอพบัญชีรายรับรายจ่าย) ---------- */
+let readerLoading = null;
+const loadScript = src => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('load')); document.head.appendChild(el); });
+function loadReader() {
+  if (!readerLoading) readerLoading = Promise.all([window.jsQR ? 0 : loadScript('vendor/jsqr.js').catch(() => 0), window.SlipOCR ? 0 : loadScript('vendor/slip-ocr.js'), window.Tesseract ? 0 : loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js')]).catch(e => { readerLoading = null; throw e; });
+  return readerLoading;
+}
+async function fileHash(file) { try { const h = await crypto.subtle.digest('SHA-256', await file.arrayBuffer()); return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } }
+const normRef = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+async function analyzeSlip(file, onStatus) {
+  const info = {hash: await fileHash(file), read: false};
+  if (!/^image\//.test(file.type)) return info;
+  try {
+    onStatus && onStatus('กำลังเตรียมตัวอ่านสลิป');
+    await loadReader();
+    const r = await window.SlipOCR.readSlip(file, m => onStatus && onStatus(/recogniz/i.test(m.status || '') ? 'กำลังอ่านสลิป' : 'กำลังโหลดตัวอ่านภาษาไทย ครั้งแรกอาจใช้เวลาสักครู่'));
+    Object.assign(info, {read: true, isSlip: !!r.is_slip, amount: r.amount != null && r.amountSure ? r.amount : null, amountGuess: r.amount != null ? r.amount : null, date: r.date || '', time: r.time || '', to: r.to || '', from: r.from || '', bank: r.bank || '', ref: r.refFromQR ? normRef(r.ref) : '', refFromQR: !!r.refFromQR});
+  } catch (e) { info.read = false; }
+  return info;
+}
+async function tryAuto(payId) {
+  const p = data.payments.find(x => x.id === payId), l = p && loanById(p.loanId);
+  if (!p || !l || roleOf(l) !== 'debtor' || p.status !== 'pending' || !l.autoConfirm) return null;
+  try {
+    const r = await sb.rpc('debtbook_auto_confirm', {p_id: payId}); if (r.error || !r.data) return null;
+    if (r.data.ok) { p.status = 'confirmed'; p.auto = {by: 'slip', at: new Date().toISOString()}; render(); return {ok: true}; }
+    return {ok: false, reasons: r.data.reasons || []};
+  } catch (e) { return null; }
+}
+
 /* ---------- files ---------- */
 async function shrink(file) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 700 * 1024) return file;
@@ -778,11 +810,12 @@ const loading = () => '<div class="empty">' + (store.slow ? 'ยังเชื�
 function payRow(p, withLoan) {
   const l = loanById(p.loanId); if (!l) return '';
   const k = KIND[l.kind], role = roleOf(l), edit = !isDemo() && canEditPay(l, p);
-  const st = p.status === 'pending' ? ' <span class="pill warn">' + (role === 'creditor' ? 'รอคุณยืนยัน' : 'รอเจ้าหนี้ยืนยัน') + '</span>' : p.status === 'rejected' ? ' <span class="pill crit">ไม่ผ่านการยืนยัน</span>' : '';
+  const st = p.status === 'pending' ? ' <span class="pill warn">' + (role === 'creditor' ? 'รอคุณยืนยัน' : 'รอเจ้าหนี้ยืนยัน') + '</span>' : p.status === 'rejected' ? ' <span class="pill crit">ไม่ผ่านการยืนยัน</span>' : p.auto ? ' <span class="pill good">ยืนยันอัตโนมัติจากสลิป</span>' : '';
   return '<div class="row"><span class="ava ' + (l.kind === 'borrow' ? 'out' : '') + '" aria-hidden="true">' + esc((l.name || '?').trim().charAt(0)) + '</span><div class="grow"><div class="t1">' + (withLoan ? esc(l.name) + ' · ' : '') + (p.no ? noLabel(calc(l), p.no) : 'ชำระเพิ่มนอกงวด') + st + '</div>' +
     '<div class="t2">โอน ' + dfmt(p.date) + (p.dueDate ? ' · ครบกำหนด ' + dfmt(p.dueDate) : '') + ' · ' + esc(p.method || '') + '<br>เงินต้น ' + fmt(p.principal) + ' · ดอกเบี้ย ' + fmt(p.interest) + (p.note ? ' · ' + esc(p.note) : '') + '</div></div>' +
     '<div style="display:grid;gap:4px;justify-items:end"><span class="amt num ' + (isOk(p) ? k.cls : '') + '"' + (isOk(p) ? '' : ' style="color:var(--muted)"') + '>' + (l.kind === 'lend' ? '+' : '−') + fmt(p.amount) + '</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
     (p.status === 'pending' && role === 'creditor' ? '<button class="btn sm primary" type="button" data-act="confirm-pay" data-id="' + esc(p.id) + '">ยืนยันรับเงิน</button><button class="btn sm" type="button" data-act="reject-pay" data-id="' + esc(p.id) + '">ไม่ผ่าน</button>' : '') +
+    (p.auto && p.status === 'confirmed' && role === 'creditor' ? '<button class="btn sm ghost danger" type="button" data-act="reject-pay" data-id="' + esc(p.id) + '">เงินไม่เข้า ยกเลิกรายการ</button>' : '') +
     (p.slip ? slipView(p.slip, 'ดูสลิป') + (edit ? slipAdd(p.id, 'เปลี่ยนสลิป') : '') : (edit ? slipAdd(p.id, 'แนบสลิป') : '')) +
     (edit ? '<button class="btn sm ghost danger" type="button" data-act="del-pay" data-id="' + esc(p.id) + '" aria-label="ลบรายการชำระนี้">ลบ</button>' : '') + '</span></div></div>';
 }
@@ -885,7 +918,7 @@ function schedRow(l, c, r, isNext) {
     '<div class="smid"><div class="st1">งวดที่ ' + r.n + (isNext ? ' <span class="pill in">งวดถัดไป</span>' : '') + '</div><div class="st2">ครบกำหนด ' + dfmt(r.due) + '</div></div>' +
     '<div class="send"><span class="amt num">' + fmt(r.amount) + '</span><span class="pill ' + pill + '">' + label + '</span></div>' +
     '<div class="sbody"><div class="st2">เงินต้น ' + fmt(r.principal) + ' · ดอกเบี้ย ' + fmt(r.interest) + (r.paid > 0 && r.state !== 'paid' ? ' · ชำระแล้ว ' + fmt(r.paid) : '') + '</div>' +
-    pays.map(p => '<div class="spay">' + (p.slip ? slipThumb(p.slip) : '<span class="sthumb none" aria-hidden="true">ไม่มีสลิป</span>') + '<div class="grow"><div class="st1 num">' + fmt(p.amount) + (p.status === 'pending' ? ' <span class="pill warn">รอยืนยัน</span>' : '') + '</div><div class="st2">' + (p.status === 'pending' ? 'แจ้งชำระ ' : 'ชำระเมื่อ ') + dfmt(p.date) + ' · ' + esc(p.method || '') + '</div></div>' +
+    pays.map(p => '<div class="spay">' + (p.slip ? slipThumb(p.slip) : '<span class="sthumb none" aria-hidden="true">ไม่มีสลิป</span>') + '<div class="grow"><div class="st1 num">' + fmt(p.amount) + (p.status === 'pending' ? ' <span class="pill warn">รอยืนยัน</span>' : p.auto ? ' <span class="pill good">ตรวจสลิปอัตโนมัติ</span>' : '') + '</div><div class="st2">' + (p.status === 'pending' ? 'แจ้งชำระ ' : 'ชำระเมื่อ ') + dfmt(p.date) + ' · ' + esc(p.method || '') + '</div></div>' +
       (p.slip ? '' : (canEditPay(l, p) ? slipAdd(p.id, 'แนบสลิป') : '')) + '</div>').join('') +
     (open ? '<button class="btn ' + (isNext || r.state === 'late' ? 'primary' : '') + ' spaybtn" type="button" data-act="pay" data-loan="' + esc(l.id) + '" data-no="' + r.no + '">' + (debtor ? 'แจ้งชำระงวดนี้พร้อมสลิป' : (l.kind === 'lend' ? 'บันทึกรับชำระงวดนี้' : 'บันทึกจ่ายงวดนี้')) + '</button>' : '') + '</div></div>';
 }
@@ -946,12 +979,21 @@ function openPlanForm(l, forceNew) {
   $('plan-hint').textContent = p ? 'ยอดหนี้ตามข้อตกลงของกำหนดนี้ ชำระไปแล้ว ' + fmt(c.curP) + ' คงเหลือ ' + fmt(c.outstanding) : 'เงินต้นคงเหลือตอนนี้ ' + fmt(c.outstanding) + (c.overdue.length ? ' · ค้างชำระ ' + c.overdue.length + ' งวด รวม ' + fmt(c.overdueSum) : '') + ' ใส่ยอดที่ตกลงกันใหม่ได้ เช่น รวมดอกเบี้ยค้างชำระ ค่าทนายความ หรือค่าฤชาธรรมเนียม';
   $('plan-files-wrap').hidden = !store.assets; planPreview(); openDlg('dlg-plan');
 }
+function autoBox(l) {
+  const role = roleOf(l), id = esc(l.id);
+  if (role === 'debtor') return '<div class="sprog" style="margin-top:12px"><div class="st1">ตรวจสลิปอัตโนมัติ ' + (l.autoConfirm ? '<span class="pill good">เปิดอยู่</span>' : '<span class="pill">ปิดอยู่</span>') + '</div><div class="note">' + (l.autoConfirm ? 'แจ้งชำระพร้อมรูปสลิปต้นฉบับจากแอพธนาคารที่มี QR ถ้ายอด วันที่ และชื่อผู้รับตรงกับบัญชีของเจ้าหนี้ ระบบจะตัดยอดให้ทันที' : 'รายการที่คุณแจ้งชำระจะรอเจ้าหนี้กดยืนยันก่อนตัดยอด') + '</div></div>';
+  if (role !== 'creditor') return '';
+  return '<div class="sprog" style="margin-top:12px"><div class="st1">ตรวจสลิปและตัดยอดอัตโนมัติ ' + (l.autoConfirm ? '<span class="pill good">เปิดอยู่</span>' : '<span class="pill">ปิดอยู่</span>') + '</div>' +
+    '<div class="note">เมื่อเปิด ระบบจะตัดยอดให้เองเมื่อสลิปของลูกหนี้ผ่านทุกข้อ: มี QR ของธนาคาร ยอดตรงกับที่แจ้ง วันที่ไม่เกิน 7 วัน ชื่อผู้รับตรงกับชื่อบัญชีด้านล่าง และสลิปไม่เคยถูกใช้มาก่อน ถ้าไม่ผ่านจะรอคุณยืนยันตามเดิม ระบบไม่ได้ตรวจกับธนาคารว่าเงินเข้าจริง ควรเทียบกับบัญชีเป็นระยะ และกด "เงินไม่เข้า ยกเลิกรายการ" ได้ทุกเมื่อ</div>' +
+    '<label class="f">ชื่อบัญชีรับเงินของคุณ ตามที่แสดงในสลิป<input class="field" id="auto-payee" autocomplete="off" placeholder="เช่น นาย สมชาย ใจดี" value="' + esc(l.payeeName || '') + '"></label>' +
+    '<div class="actions" style="margin-top:0">' + (l.autoConfirm ? '<button class="btn sm" type="button" data-act="auto-on" data-id="' + id + '">บันทึกชื่อบัญชี</button><button class="btn sm ghost danger" type="button" data-act="auto-off" data-id="' + id + '">ปิดการตัดยอดอัตโนมัติ</button>' : '<button class="btn sm primary" type="button" data-act="auto-on" data-id="' + id + '">เปิดการตัดยอดอัตโนมัติ</button>') + '</div></div>';
+}
 function linkCard(l) {
   if (isDemo()) return '';
   const other = l.kind === 'lend' ? 'ลูกหนี้' : 'เจ้าหนี้', id = esc(l.id);
   let body;
-  if (!l.mine) body = '<p class="note" style="margin:0">สัญญานี้สร้างโดย <b>' + esc(l.name) + '</b> และเชื่อมกับบัญชีของคุณแล้ว คุณดูตารางผ่อน แจ้งชำระ และแนบสลิปได้ ส่วนเงื่อนไขสัญญาแก้ได้เฉพาะผู้สร้าง</p><div class="actions"><button class="btn sm ghost danger" type="button" data-act="leave" data-id="' + id + '">เลิกเชื่อมสัญญานี้</button></div>';
-  else if (l.counterpartyId) body = '<p class="note" style="margin:0"><span class="pill good">เชื่อมแล้ว</span> ' + other + 'เห็นสัญญานี้ในบัญชีของเขาเอง' + (l.kind === 'lend' ? ' และแจ้งชำระพร้อมสลิปเข้ามาให้คุณยืนยันได้' : ' รายการที่คุณแจ้งชำระจะรอเจ้าหนี้ยืนยันก่อนตัดยอด') + '</p><div class="actions"><button class="btn sm ghost danger" type="button" data-act="unlink" data-id="' + id + '">ยกเลิกการเชื่อม</button></div>';
+  if (!l.mine) body = '<p class="note" style="margin:0">สัญญานี้สร้างโดย <b>' + esc(l.name) + '</b> และเชื่อมกับบัญชีของคุณแล้ว คุณดูตารางผ่อน แจ้งชำระ และแนบสลิปได้ ส่วนเงื่อนไขสัญญาแก้ได้เฉพาะผู้สร้าง</p><div class="actions"><button class="btn sm ghost danger" type="button" data-act="leave" data-id="' + id + '">เลิกเชื่อมสัญญานี้</button></div>' + autoBox(l);
+  else if (l.counterpartyId) body = '<p class="note" style="margin:0"><span class="pill good">เชื่อมแล้ว</span> ' + other + 'เห็นสัญญานี้ในบัญชีของเขาเอง' + (l.kind === 'lend' ? ' และแจ้งชำระพร้อมสลิปเข้ามาให้คุณยืนยันได้' : ' รายการที่คุณแจ้งชำระจะรอเจ้าหนี้ยืนยันก่อนตัดยอด') + '</p><div class="actions"><button class="btn sm ghost danger" type="button" data-act="unlink" data-id="' + id + '">ยกเลิกการเชื่อม</button></div>' + autoBox(l);
   else if (l.inviteCode) body = '<p class="note" style="margin:0 0 8px">ส่งรหัสนี้ให้' + other + ' เขาสมัครสมาชิกด้วยบัญชีของตัวเอง แล้วกด "ใส่รหัสเชิญ" รหัสใช้ได้ครั้งเดียว</p><div class="dbig num" style="letter-spacing:.12em">' + esc(l.inviteCode) + '</div><div class="actions"><button class="btn sm primary" type="button" data-act="copy-invite" data-id="' + id + '">คัดลอกข้อความเชิญ</button><button class="btn sm" type="button" data-act="cancel-code" data-id="' + id + '">ยกเลิกรหัส</button></div>';
   else body = '<p class="note" style="margin:0">ให้' + other + 'เห็นสัญญานี้ในบัญชีของเขาเอง โดยไม่ต้องใช้รหัสผ่านร่วมกัน สร้างรหัสเชิญแล้วส่งให้เขา</p><div class="actions"><button class="btn sm primary" type="button" data-act="make-code" data-id="' + id + '">สร้างรหัสเชิญ</button></div>';
   return '<div class="card"><h2>เชื่อมบัญชีกับ' + (l.mine ? other : 'คู่สัญญา') + '</h2>' + body + '</div>';
@@ -1117,6 +1159,34 @@ $('plan-form').addEventListener('submit', async e => {
   btn.disabled = false; btn.textContent = planEditing ? 'บันทึกการแก้ไข' : 'บันทึกกำหนดชำระใหม่';
 });
 
+let paySlip = {info: null, job: null}, payAmountTouched = false;
+function slipInfoHtml(info, amount) {
+  if (!info) return '';
+  if (!info.read) return '<span class="note">เครื่องนี้อ่านข้อมูลจากสลิปอัตโนมัติไม่ได้ (หรือเป็นไฟล์ PDF) รายการจะรอเจ้าหนี้ตรวจเอง</span>';
+  const amt = info.amount != null ? info.amount : info.amountGuess, lines = [];
+  lines.push('<span><b>อ่านจากสลิป</b> ' + (amt != null ? 'ยอด <b class="num">' + fmt(amt) + '</b>' + (info.amount == null ? ' (ไม่มั่นใจ)' : '') : 'อ่านยอดเงินไม่ออก') + (info.date ? ' · ' + dfmt(info.date) + (info.time ? ' ' + esc(info.time) + ' น.' : '') : '') + '</span>');
+  if (info.to || info.bank) lines.push('<span class="note">' + (info.to ? 'ผู้รับ ' + esc(info.to) : '') + (info.to && info.bank ? ' · ' : '') + (info.bank ? 'ธนาคาร ' + esc(info.bank) : '') + '</span>');
+  lines.push(info.refFromQR ? '<span><span class="pill good">พบ QR ตรวจสอบ</span> <span class="note">เลขที่รายการลงท้าย ' + esc(info.ref.slice(-6)) + '</span></span>' : '<span><span class="pill warn">ไม่พบ QR บนสลิป</span> <span class="note">ใช้รูปสลิปต้นฉบับจากแอพธนาคาร</span></span>');
+  if (amt != null && amount > 0 && Math.abs(amt - amount) > 0.01) lines.push('<span class="w">ยอดในสลิปไม่ตรงกับจำนวนเงินที่กรอก (' + fmt(amount) + ')</span>');
+  return lines.join('');
+}
+function showSlipInfo() { const box = $('pay-slipinfo'), h = slipInfoHtml(paySlip.info, r2(num($('pay-amount').value))); box.hidden = !h; box.innerHTML = h; }
+$('pay-slip').addEventListener('change', () => {
+  const file = $('pay-slip').files[0], box = $('pay-slipinfo'); paySlip = {info: null, job: null};
+  if (!file) { box.hidden = true; return; }
+  box.hidden = false; box.innerHTML = '<span class="note">กำลังเตรียมตัวอ่านสลิป</span>';
+  const job = analyzeSlip(file, t => { if (paySlip.job === job) box.innerHTML = '<span class="note">' + esc(t) + '</span>'; }).then(info => {
+    if (paySlip.job !== job) return info;
+    paySlip.info = info;
+    if (info.amount != null && !payAmountTouched) { $('pay-amount').value = Number(info.amount).toFixed(2); paySplit(); }
+    if (info.date && !$('pay-date').dataset.touched) setDate('pay-date', info.date);
+    showSlipInfo(); return info;
+  });
+  paySlip.job = job;
+});
+$('pay-amount').addEventListener('input', e => { if (e.isTrusted) payAmountTouched = true; if (paySlip.info) showSlipInfo(); });
+const slipMeta = info => info ? {hash: info.hash || '', ref: info.ref || '', refFromQR: !!info.refFromQR, amount: info.amount, date: info.date || '', time: info.time || '', to: info.to || '', bank: info.bank || ''} : null;
+
 let payInterestTouched = false;
 function openPayForm(loanId, no) {
   if (guardDemo()) return;
@@ -1124,6 +1194,7 @@ function openPayForm(loanId, no) {
   if (!open.length) { toast('ยังไม่มีสัญญาที่เปิดอยู่'); return; }
   $('pay-loan').innerHTML = open.map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + ' · ' + KIND[l.kind].label + '</option>').join('');
   if (loanId) $('pay-loan').value = loanId;
+  paySlip = {info: null, job: null}; payAmountTouched = false; delete $('pay-date').dataset.touched; $('pay-slipinfo').hidden = true;
   setDate('pay-date', todayISO()); $('pay-note').value = ''; $('pay-slip').value = ''; $('pay-err').textContent = '';
   fillPayNo(no); openDlg('dlg-pay');
 }
@@ -1132,6 +1203,7 @@ function fillPayNo(no) {
   const debtor = roleOf(l) === 'debtor';
   $('pay-title').textContent = debtor ? 'แจ้งชำระเงินให้เจ้าหนี้ยืนยัน' : l.kind === 'lend' ? 'บันทึกรับชำระ' : 'บันทึกจ่ายชำระ';
   $('pay-save').textContent = debtor ? 'ส่งให้เจ้าหนี้ยืนยัน' : 'บันทึกการชำระ';
+  $('pay-autohint').hidden = !(debtor && l.autoConfirm); $('pay-autohint').textContent = 'สัญญานี้เปิดตรวจสลิปอัตโนมัติ แนบรูปสลิปต้นฉบับจากแอพธนาคารที่มี QR ถ้ายอด วันที่ และชื่อผู้รับตรง ระบบจะตัดยอดให้ทันที';
   $('pay-no').innerHTML = c.rows.filter(r => r.state !== 'paid' && r.state !== 'void').map(r => '<option value="' + r.no + '">งวดที่ ' + r.n + ' · ครบกำหนด ' + esc(dfmt(r.due)) + '</option>').join('') + '<option value="0">ชำระเพิ่มนอกงวด (ตัดเงินต้น)</option>';
   if (no && c.rows.some(r => r.no === Number(no) && r.state !== 'paid' && r.state !== 'void')) $('pay-no').value = String(no);
   payDefaults();
@@ -1158,9 +1230,11 @@ $('pay-form').addEventListener('submit', async e => {
   if (!$('pay-date').value) return err.textContent = 'กรอกวันที่โอนให้ครบ ปีเป็น พ.ศ. 4 หลัก';
   err.textContent = ''; btn.disabled = true; btn.textContent = 'กำลังบันทึก';
   try {
-    const file = $('pay-slip').files[0], slip = file ? await uploadFile(file, l.id) : null, debtor = roleOf(l) === 'debtor';
-    await put('payments', {id: newId('p'), loanId: l.id, no, dueDate: r ? r.due : '', date: $('pay-date').value, amount, interest, principal: r2(amount - interest), method: $('pay-method').value, note: $('pay-note').value.trim(), slip, createdAt: Date.now(), status: debtor ? 'pending' : 'confirmed'});
-    $('dlg-pay').close(); toast(debtor ? 'ส่งให้เจ้าหนี้ยืนยันแล้ว' : 'บันทึกการชำระแล้ว');
+    const file = $('pay-slip').files[0], debtor = roleOf(l) === 'debtor', info = file ? (paySlip.job ? await paySlip.job : await analyzeSlip(file)) : null;
+    const slip = file ? await uploadFile(file, l.id) : null, payId = newId('p');
+    await put('payments', {id: payId, slipInfo: slipMeta(info), loanId: l.id, no, dueDate: r ? r.due : '', date: $('pay-date').value, amount, interest, principal: r2(amount - interest), method: $('pay-method').value, note: $('pay-note').value.trim(), slip, createdAt: Date.now(), status: debtor ? 'pending' : 'confirmed'});
+    const auto = debtor ? await tryAuto(payId) : null;
+    $('dlg-pay').close(); toast(auto && auto.ok ? 'ตรวจสลิปผ่าน ระบบตัดยอดให้แล้ว' : auto && auto.reasons && auto.reasons.length ? 'ส่งให้เจ้าหนี้ยืนยันแล้ว (ตรวจอัตโนมัติไม่ผ่าน: ' + auto.reasons[0] + ')' : debtor ? 'ส่งให้เจ้าหนี้ยืนยันแล้ว' : 'บันทึกการชำระแล้ว');
   } catch (ex) { err.textContent = ex && ex.message && !ex.code ? ex.message : failMsg(ex); }
   btn.disabled = false; const sel = loanById($('pay-loan').value); btn.textContent = sel && roleOf(sel) === 'debtor' ? 'ส่งให้เจ้าหนี้ยืนยัน' : 'บันทึกการชำระ';
 });
@@ -1194,8 +1268,8 @@ document.addEventListener('change', async e => {
   if (e.target.classList.contains('slip-add')) {
     const p = data.payments.find(x => x.id === e.target.dataset.pay), file = e.target.files[0]; if (!p || !file) return;
     toast('กำลังอัปโหลดสลิป');
-    try { const old = p.slip, slip = await uploadFile(file, p.loanId); await put('payments', {...p, slip}); await removeAsset(old); toast('แนบสลิปแล้ว'); }
-    catch (ex) { toast((ex && ex.message) || 'อัปโหลดสลิปไม่สำเร็จ'); }
+    try { const old = p.slip, info = await analyzeSlip(file), slip = await uploadFile(file, p.loanId); await put('payments', {...p, slip, slipInfo: slipMeta(info)}); await removeAsset(old); const auto = await tryAuto(p.id); toast(auto && auto.ok ? 'ตรวจสลิปผ่าน ระบบตัดยอดให้แล้ว' : auto && auto.reasons && auto.reasons.length ? 'แนบสลิปแล้ว (ตรวจอัตโนมัติไม่ผ่าน: ' + auto.reasons[0] + ')' : 'แนบสลิปแล้ว'); }
+    catch (ex) { toast(ex && ex.code === '23505' ? failMsg(ex) : (ex && ex.message) || 'อัปโหลดสลิปไม่สำเร็จ'); }
     return;
   }
   if (e.target.id !== 'contract-add') return;
@@ -1228,6 +1302,11 @@ document.addEventListener('click', async e => {
     else if (a === 'confirm-pay' || a === 'reject-pay') { const p = data.payments.find(x => x.id === id); if (!p) return; await put('payments', {...p, status: a === 'confirm-pay' ? 'confirmed' : 'rejected'}); toast(a === 'confirm-pay' ? 'ยืนยันรับเงินแล้ว ตัดยอดให้แล้ว' : 'ทำเครื่องหมายว่าไม่ผ่านแล้ว'); }
     else if (a === 'join-open') openJoin('');
     else if (a === 'invite-open') openInvite();
+    else if (a === 'auto-on' || a === 'auto-off') { const l = loanById(id), on = a === 'auto-on', payee = ($('auto-payee') ? $('auto-payee').value : '').trim(); if (!l) return;
+      if (on && payee.length < 3) { toast('กรอกชื่อบัญชีรับเงินตามที่แสดงในสลิปก่อน'); return; }
+      const r = await sb.rpc('debtbook_set_auto', {l_id: id, enable: on, payee: payee || l.payeeName || ''}); if (r.error) throw r.error;
+      if (!r.data) { toast('ตั้งค่าไม่ได้ เฉพาะเจ้าหนี้ของสัญญานี้เท่านั้น'); return; }
+      l.autoConfirm = on; if (payee) l.payeeName = payee; render(); toast(on ? 'เปิดการตัดยอดอัตโนมัติแล้ว' : 'ปิดการตัดยอดอัตโนมัติแล้ว'); }
     else if (a === 'plan-open') { const l = loanById(id); if (l && l.mine) openPlanForm(l, false); }
     else if (a === 'plan-new') { const l = loanById(id); if (l && l.mine) openPlanForm(l, true); }
     else if (a === 'plan-del') { const l = loanById(id); if (!l || !l.mine) return; const c = calc(l), last = c.plans[c.plans.length - 1], from = c.curRows[0].no;
