@@ -285,3 +285,72 @@ begin
 end $$;
 revoke execute on function public.debtbook_set_contact(text, text, text, text) from public, anon;
 grant execute on function public.debtbook_set_contact(text, text, text, text) to authenticated;
+
+-- ============================================================
+-- ส่วนที่ 7: เหตุผลที่ไม่อนุมัติสลิป, ประวัติการแก้ไขสัญญา + การรับทราบ, พร้อมเพย์ของคู่สัญญา
+-- ============================================================
+alter table public.debtbook_payments add column if not exists reject_reason text;
+alter table public.debtbook_payments drop constraint if exists debtbook_payments_reason_len;
+alter table public.debtbook_payments add constraint debtbook_payments_reason_len check (reject_reason is null or char_length(reject_reason) <= 300);
+
+create table if not exists public.debtbook_loan_changes (
+  id bigint generated always as identity primary key,
+  loan_id text not null references public.debtbook_loans(id) on delete cascade,
+  user_id uuid not null,
+  at timestamptz not null default now(),
+  changes jsonb not null,
+  ack_at timestamptz,
+  ack_by uuid
+);
+create index if not exists debtbook_loan_changes_loan on public.debtbook_loan_changes(loan_id, at desc);
+alter table public.debtbook_loan_changes enable row level security;
+drop policy if exists "debtbook changes read" on public.debtbook_loan_changes;
+create policy "debtbook changes read" on public.debtbook_loan_changes for select to authenticated
+  using (public.debtbook_my_role(loan_id) is not null);
+-- ไม่มี policy เขียน: บันทึกได้ผ่าน trigger เท่านั้น แก้หรือลบจากแอพไม่ได้
+
+create or replace function public.debtbook_log_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare k text; ch jsonb := '{}'::jsonb;
+begin
+  if old.counterparty_id is null or new.counterparty_id is null or new.data is not distinct from old.data then return new; end if;
+  foreach k in array array['kind','name','ownerName','principal','rate','mode','agreed','term','startDate','firstDue','plans','files','closed'] loop
+    if (old.data -> k) is distinct from (new.data -> k) then
+      ch := ch || jsonb_build_object(k, jsonb_build_array(coalesce(old.data -> k, 'null'::jsonb), coalesce(new.data -> k, 'null'::jsonb)));
+    end if;
+  end loop;
+  if ch <> '{}'::jsonb then
+    insert into public.debtbook_loan_changes(loan_id, user_id, changes) values (new.id, coalesce(auth.uid(), new.user_id), ch);
+  end if;
+  return new;
+end $$;
+revoke execute on function public.debtbook_log_change() from public, anon, authenticated;
+drop trigger if exists debtbook_log_change on public.debtbook_loans;
+create trigger debtbook_log_change after update on public.debtbook_loans for each row execute function public.debtbook_log_change();
+
+create or replace function public.debtbook_ack_changes(l_id text) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if public.debtbook_my_role(l_id) is null then return 0; end if;
+  update public.debtbook_loan_changes set ack_at = now(), ack_by = auth.uid()
+    where loan_id = l_id and ack_at is null and user_id <> auth.uid();
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.debtbook_ack_changes(text) from public, anon;
+grant execute on function public.debtbook_ack_changes(text) to authenticated;
+
+drop function if exists public.debtbook_set_contact(text, text, text, text);
+create or replace function public.debtbook_set_contact(l_id text, phone text, line text, facebook text, promptpay text default '') returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  perform set_config('debtbook.contact', '1', true);
+  update public.debtbook_loans
+    set cp_contact = jsonb_build_object('phone', left(coalesce(trim(phone), ''), 120), 'line', left(coalesce(trim(line), ''), 120), 'facebook', left(coalesce(trim(facebook), ''), 200),
+                                        'promptpay', left(regexp_replace(coalesce(promptpay, ''), '\D', '', 'g'), 15)), updated_at = now()
+    where id = l_id and counterparty_id = auth.uid();
+  return found;
+end $$;
+revoke execute on function public.debtbook_set_contact(text, text, text, text, text) from public, anon;
+grant execute on function public.debtbook_set_contact(text, text, text, text, text) to authenticated;
